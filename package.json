@@ -27,7 +27,11 @@
     "onlyBuiltDependencies": [
       "electron",
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "fast-uri@>=3.0.0 <3.1.9": "^3.1.9",
+      "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+    }
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.1",
@@ -51,7 +55,7 @@
     "@lezer/common": "^1.5.3",
     "@lezer/highlight": "^1.2.5",
     "@shikijs/rehype": "^4.5.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "chokidar": "^5.0.0",
     "electron": "^43.8.1",
     "electron-builder": "^26.15.3",
@@ -67,7 +71,7 @@
     "typescript": "^7.0.2",
     "unified": "^11.0.5",
     "vite": "^8.3.4",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "author": "Seánan",
   "dependencies": {
