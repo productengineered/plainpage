@@ -10,6 +10,7 @@ import {
   tableSourceAt
 } from '../editor/table-model'
 import { renderMarkdown } from '../../shared/markdown'
+import { openDocLink } from './doc-links'
 import { type FindOptions, PreviewFind } from './preview-find'
 import { tokenMs } from './tokens'
 
@@ -389,7 +390,10 @@ export class Preview {
         this.el.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' })
         return
       }
-      window.foolscap.openExternal(link.href)
+      // The href as written: main resolves a relative file link against the
+      // document's folder, which link.href (resolved against the app's own
+      // page) would lose.
+      openDocLink(href)
     })
 
     if (this.applyEdit) {

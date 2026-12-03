@@ -45,6 +45,7 @@ import {
 import { beginCellEditAt, finishCellEdit, posOutsideGrid } from './editor/live-preview/table-grid'
 import { imageBlockInsertion, imagesInline, insertDroppedImages } from './editor/paste-image'
 import { createEditor } from './editor/setup'
+import { setLinkSource } from './ui/doc-links'
 import helpMd from './help.md?raw'
 import agentGuideMd from '../../docs/agents.md?raw'
 import { agentPrompt, GUIDE_TOPICS, type GuideTopic } from './agent-guide'
@@ -411,6 +412,8 @@ const settings = new Settings({
     showToast(on ? 'Autosave on — saved documents write themselves.' : `Autosave off — ${keys('mod', 'S')} is back in charge.`)
   }
 })
+
+setLinkSource(() => displayedId)
 
 const versions = new Versions({
   currentDocId: () => displayedId,
