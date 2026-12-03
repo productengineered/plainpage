@@ -54,11 +54,20 @@ export async function launch({ files = [], edition, keepHelp = false } = {}) {
   const app = {
     dir, userData, docs, paths: Object.fromEntries(Object.keys(files).map((n, i) => [n, written[i]])),
     child, log, exited, ...cdp,
+    others: [],
+    /* The next window the app opens, attached like the first. Its `ready`
+     * is not run: no first-run help shows in a second window. */
+    async nextWindow() {
+      const other = await connect(port, [cdp.targetId, ...app.others.map((o) => o.targetId)])
+      app.others.push(other)
+      await other.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+      return other
+    },
     async close() {
       if (child.exitCode === null) child.kill('SIGTERM')
       const r = await Promise.race([exited, sleep(6000).then(() => null)])
       if (child.exitCode === null) child.kill('SIGKILL')
-      try { cdp.ws.close() } catch {}
+      for (const o of [cdp, ...app.others]) try { o.ws.close() } catch {}
       await rm(dir, { recursive: true, force: true })
       return r
     }
@@ -72,13 +81,17 @@ async function mkdirp(p) {
   await mkdir(p, { recursive: true })
 }
 
-async function connect(port) {
+/* Attach to a window's page. `skip` lists target ids already attached, so
+ * a test can reach a window the app opened later (a dragged-out tab). */
+async function connect(port, skip = []) {
   let ws
+  let targetId
   for (let i = 0; i < 120 && !ws; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-      const page = list.find((t) => t.type === 'page' && t.url.includes('index.html'))
+      const page = list.find((t) => t.type === 'page' && t.url.includes('index.html') && !skip.includes(t.id))
       if (page) {
+        targetId = page.id
         ws = new WebSocket(page.webSocketDebuggerUrl)
         await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej })
       }
@@ -161,7 +174,7 @@ async function connect(port) {
   }
   const previewVisible = () => evaluate(`!document.querySelector('.preview').hidden`)
   const cmd = (k) => key(k, ['meta'])
-  return { ws, send, evaluate, key, type, click, cmd, ready, until, previewVisible }
+  return { ws, targetId, send, evaluate, key, type, click, cmd, ready, until, previewVisible }
 }
 
 /* A tiny assertion vocabulary so cases read as prose. */

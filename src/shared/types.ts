@@ -4,7 +4,8 @@
 /* 'open' is a user-initiated document arrival (open, restore); 'reload' is
  * the same document refreshed from disk (watcher echo, conflict Reload);
  * 'transfer' is a tab dragged into this window, buffer carried over.
- * Only 'open' may change the editor/preview mode. */
+ * 'open' picks the editor/preview mode; 'reload' keeps the current one;
+ * 'transfer' keeps the one the tab had in the window it left. */
 export type LoadReason = 'open' | 'reload' | 'transfer'
 
 export interface DocPayload {
@@ -24,8 +25,12 @@ export interface DocPayload {
    * plain opens. */
   history?: string | null
   /* Where the reader left this file last time (src/main/positions-store.ts)
-   * — only on opens of a file-backed document, null when never visited. */
+   * — only on opens of a file-backed document, null when never visited.
+   * On a transfer, where the reader was in the window the tab left. */
   position?: DocPosition | null
+  /* Transfers only: the tab was previewing in the window it left, and
+   * keeps that mode in its new one. */
+  previewing?: boolean
 }
 
 /* A place in a document as offsets: the caret, and the line at the top of
@@ -217,7 +222,13 @@ export interface FoolscapApi {
   /* Reply to requestState: the buffer plus its serialized undo history
    * (null when serialization failed or was oversized) and where the reader
    * is, which the quit path records for the next open. */
-  sendState(docId: number, content: string, history: string | null, position: DocPosition | null): void
+  sendState(
+    docId: number,
+    content: string,
+    history: string | null,
+    position: DocPosition | null,
+    previewing: boolean
+  ): void
   /* Where the reader is in a document, at the moments it might be about
    * to stop being looked at: tab switch, tab close, window blur, unload. */
   rememberPosition(docId: number, position: DocPosition): void

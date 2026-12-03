@@ -848,8 +848,9 @@ window.foolscap.onLoad((loaded) => {
   // ones go straight to the editor. Double-click (or ⌘E / Escape) edits.
   // Reloads (disk watcher, conflict Reload) never change the mode: staying
   // in the editor is the point, and a visible preview just re-renders.
-  // Transfers (a tab dragged into this window) keep the editor. Decided
-  // here, not on display, so a tab opened in the background keeps it too.
+  // Transfers (a tab dragged into this window) keep the mode they had in
+  // the window they left. Decided here, not on display, so a tab opened in
+  // the background keeps it too.
   const before = docs.get(doc.docId)
   const previewing =
     doc.reason === 'reload'
@@ -857,7 +858,7 @@ window.foolscap.onLoad((loaded) => {
         ? preview.visible || previewEntering
         : (before?.previewing ?? false)
       : doc.reason === 'transfer'
-        ? false
+        ? doc.previewing === true
         : !doc.dirty && doc.path !== null && doc.content.trim() !== ''
   const opened: OpenDoc = {
     state,
@@ -939,7 +940,8 @@ window.foolscap.onRequestState((docId) => {
     docId,
     state?.doc.toString() ?? '',
     state ? editor.serializeHistory(state) : null,
-    docId === displayedId ? whereabouts() : (doc?.position ?? null)
+    docId === displayedId ? whereabouts() : (doc?.position ?? null),
+    docId === displayedId ? preview.visible || previewEntering : (doc?.previewing ?? false)
   )
   if (doc) doc.editedSinceContentSent = false
 })
