@@ -12,6 +12,13 @@ describe('classifyDrop', () => {
     }
   })
 
+  it('opens JSON Lines files', () => {
+    for (const name of ['data.jsonl', 'events.ndjson', 'UPPER.JSONL']) {
+      expect(classifyDrop([name])).toBe('open')
+    }
+    expect(classifyDrop(['plain.json'])).toBe('reject')
+  })
+
   it('places images', () => {
     for (const name of ['photo.png', 'a.jpg', 'a.JPEG', 'a.gif', 'a.webp']) {
       expect(classifyDrop([name])).toBe('image')

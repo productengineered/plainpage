@@ -168,7 +168,7 @@ function icon(paths: readonly string[]): SVGSVGElement {
  * shows a check for a moment when it lands. It keeps focus on the pane
  * (keyboard scrolling lives there), and a double-click on it copies twice
  * rather than dropping into the editor. */
-function copyButton(label: string, copy: () => Promise<boolean>): HTMLButtonElement {
+export function copyButton(label: string, copy: () => Promise<boolean>): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'code-copy'

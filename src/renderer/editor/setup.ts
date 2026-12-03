@@ -24,6 +24,12 @@ import { pasteLink } from './paste-link'
 import { tableKeymap, tableNormalizer } from './table-commands'
 import { foolscapTheme } from './theme'
 
+/* What the buffer holds. Markdown gets the live preview and everything that
+ * types markdown for you; JSON Lines is data, edited as plain text, so
+ * nothing may rewrite it behind the user's back (no table normalizer, no
+ * paste-as-link, no image paste). */
+export type DocKind = 'markdown' | 'jsonl'
+
 export interface EditorHandle {
   view: EditorView
   getContent(): string
@@ -36,7 +42,13 @@ export interface EditorHandle {
    * optional serialized undo history (from a persisted session or a
    * transferred tab) is revived into the state; garbage falls back to a
    * fresh history rather than blocking the document. */
-  makeState(content: string, anchor: number, docDir: string | null, history?: string | null): EditorState
+  makeState(
+    content: string,
+    anchor: number,
+    docDir: string | null,
+    history?: string | null,
+    kind?: DocKind
+  ): EditorState
   /* Save As moves the document without reloading it; relative image paths
    * must re-anchor without destroying undo history. */
   setDocDir(docDir: string | null): void
@@ -68,7 +80,26 @@ const stateFields = { history: historyField }
 
 export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHandle {
   const docDir = new Compartment()
-  const extensionsFor = (dir: string | null): Extension[] => [
+  const extensionsFor = (dir: string | null, kind: DocKind): Extension[] =>
+    kind === 'jsonl' ? plainExtensions(dir) : markdownExtensions(dir)
+  // The markdown set minus everything markdown-specific, in the same order.
+  const plainExtensions = (dir: string | null): Extension[] => [
+    docDir.of(docDirFacet.of(dir)),
+    history(),
+    drawSelection(),
+    dropCursor(),
+    EditorState.allowMultipleSelections.of(true),
+    EditorView.lineWrapping,
+    lineNumbersExtension(),
+    search({ top: true, createPanel: createFindPanel }),
+    keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged) hooks.onDocChanged()
+      hooks.onUpdate(update)
+    }),
+    foolscapTheme()
+  ]
+  const markdownExtensions = (dir: string | null): Extension[] => [
     docDir.of(docDirFacet.of(dir)),
     history(),
     drawSelection(),
@@ -101,7 +132,8 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHan
     doc: string,
     anchor = 0,
     dir: string | null = null,
-    historyJson: string | null = null
+    historyJson: string | null = null,
+    kind: DocKind = 'markdown'
   ): EditorState => {
     const at = Math.min(anchor, doc.length)
     if (historyJson) {
@@ -113,7 +145,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHan
             selection: { main: 0, ranges: [{ anchor: at, head: at }] },
             history: JSON.parse(historyJson) as unknown
           },
-          { extensions: extensionsFor(dir) },
+          { extensions: extensionsFor(dir, kind) },
           stateFields
         )
       } catch {
@@ -123,7 +155,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHan
     return EditorState.create({
       doc,
       selection: { anchor: at },
-      extensions: extensionsFor(dir)
+      extensions: extensionsFor(dir, kind)
     })
   }
 
@@ -136,7 +168,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHan
       const anchor = view.state.selection.main.head
       view.setState(makeState(content, anchor, dir))
     },
-    makeState: (content, anchor, dir, history) => makeState(content, anchor, dir, history ?? null),
+    makeState: (content, anchor, dir, history, kind) => makeState(content, anchor, dir, history ?? null, kind),
     setDocDir: (dir) => {
       view.dispatch({ effects: docDir.reconfigure(docDirFacet.of(dir)) })
     },

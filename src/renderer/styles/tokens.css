@@ -122,6 +122,18 @@
   --shiki-token-function: var(--ink);
   --shiki-token-punctuation: var(--ink-soft);
   --shiki-token-link: var(--accent);
+
+  /* JSON Lines viewer (ui/jsonl-view.ts). Values take the theme's own
+   * colors, the way code highlighting does: keys in ink, strings soft,
+   * numbers and booleans in the accent, null ghosted. */
+  --json-key: var(--ink);
+  --json-string: var(--ink-soft);
+  --json-number: var(--accent);
+  --json-bool: var(--accent);
+  --json-null: var(--ink-ghost);
+  --jsonl-list-width: clamp(16rem, 28vw, 26rem);
+  --jsonl-row-pad: 0.4rem 0.75rem;
+  --jsonl-indent: 1.1rem;
 }
 
 /* Quality floor: mark transitions become instant, nothing else changes. */

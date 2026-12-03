@@ -21,6 +21,7 @@ import { docKey, listSnapshots, pruneSnapshots, readSnapshot, writeSnapshot } fr
 import { positions } from './positions-store'
 import { acquireAccess, ensureFolderAccess, rememberBookmark } from './scoped'
 import type { SessionEntry, WindowEntry } from './session-store'
+import { isJsonlPath } from '../shared/jsonl'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 
@@ -34,6 +35,8 @@ interface SessionHooks {
 
 
 const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdx'] }]
+const JSONL_FILTERS = [{ name: 'JSON Lines', extensions: ['jsonl', 'ndjson'] }]
+const MARKDOWN_ONLY = 'Export, print, and rich-text copy are for markdown documents. A JSON Lines file is data.'
 
 /* App-unique tab identity; ids never recycle within a run. */
 let nextDocId = 1
@@ -238,7 +241,9 @@ export class TabSession {
     if (saveAs || !target) {
       const result = await dialog.showSaveDialog(this.win, {
         defaultPath: target ?? join(app.getPath('documents'), 'Untitled.md'),
-        filters: MD_FILTERS,
+        // A JSONL file saves as JSON Lines: offering only Markdown would
+        // have macOS append .md to data.jsonl.
+        filters: isJsonlPath(target) ? [...JSONL_FILTERS, ...MD_FILTERS] : [...MD_FILTERS, ...JSONL_FILTERS],
         securityScopedBookmarks: true
       })
       if (result.canceled || !result.filePath) return false
@@ -383,6 +388,7 @@ export class TabSession {
   }
 
   async exportHtml(): Promise<void> {
+    if (isJsonlPath(this.path)) return this.host.notify(MARKDOWN_ONLY)
     const target = await this.pickExportPath('HTML', 'html')
     if (!target) return
     try {
@@ -395,6 +401,7 @@ export class TabSession {
   }
 
   async exportPdf(): Promise<void> {
+    if (isJsonlPath(this.path)) return this.host.notify(MARKDOWN_ONLY)
     const target = await this.pickExportPath('PDF', 'pdf')
     if (!target) return
     try {
@@ -435,6 +442,7 @@ export class TabSession {
   }
 
   async printDoc(): Promise<void> {
+    if (isJsonlPath(this.path)) return this.host.notify(MARKDOWN_ONLY)
     try {
       const content = await this.getRendererContent()
       await printDocument(content, this.docName(), this.path ? dirname(this.path) : null)
@@ -465,6 +473,10 @@ export class TabSession {
    * fragment (a preview copy section) is copied in place of the whole
    * document, built the same way. */
   async copyRichText(fragment?: string): Promise<boolean> {
+    if (isJsonlPath(this.path)) {
+      this.host.notify(MARKDOWN_ONLY)
+      return false
+    }
     try {
       const content = await this.getRendererContent()
       const docDir = this.path ? dirname(this.path) : null
@@ -827,7 +839,12 @@ export class WindowSession {
   async openViaDialog(): Promise<void> {
     const result = await dialog.showOpenDialog(this.window, {
       properties: ['openFile'],
-      filters: [...MD_FILTERS, { name: 'All Files', extensions: ['*'] }],
+      filters: [
+        { name: 'Markdown and JSON Lines', extensions: ['md', 'markdown', 'mdx', 'txt', 'jsonl', 'ndjson'] },
+        ...MD_FILTERS,
+        ...JSONL_FILTERS,
+        { name: 'All Files', extensions: ['*'] }
+      ],
       securityScopedBookmarks: true
     })
     const picked = result.filePaths[0]
