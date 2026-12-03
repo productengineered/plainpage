@@ -7,7 +7,7 @@ import { extname, isAbsolute, resolve } from 'node:path'
 
 export const LINK_SCHEME = 'plainpage'
 
-export const OPENABLE = new Set(['.md', '.markdown', '.mdx', '.txt'])
+export const OPENABLE = new Set(['.md', '.markdown', '.mdx', '.txt', '.jsonl', '.ndjson'])
 
 export type LinkResult = { ok: true; path: string } | { ok: false; error: string }
 
@@ -36,7 +36,7 @@ export function parseOpenLink(raw: string, isFile: (path: string) => boolean): L
   // Collapse ./ and ../ so the already-open check compares like with like.
   const path = resolve(param)
   if (!OPENABLE.has(extname(path).toLowerCase())) {
-    return { ok: false, error: 'Plainpage links open .md, .markdown, and .txt files only.' }
+    return { ok: false, error: 'Plainpage links open .md, .markdown, .txt, .jsonl, and .ndjson files only.' }
   }
   if (!isFile(path)) return { ok: false, error: `No file at ${path}` }
   return { ok: true, path }

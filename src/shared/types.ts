@@ -85,9 +85,10 @@ export interface TabsState {
 
 export type ConflictChoice = 'reload' | 'keep'
 
-/* File types Foolscap opens via drag-and-drop. One definition for both the
- * renderer's drop filter and main's openDropped validation. */
-export const DROPPABLE_FILE = /\.(md|markdown|mdx|txt)$/i
+/* File types Foolscap opens via drag-and-drop: markdown and text, and JSON
+ * Lines (shared/jsonl.ts). One definition for both the renderer's drop
+ * filter and main's openDropped validation. */
+export const DROPPABLE_FILE = /\.(md|markdown|mdx|txt|jsonl|ndjson)$/i
 /* Image files Foolscap places into the document on drop, the way a paste
  * does — into assets/ beside the file, linked relatively. */
 export const DROPPABLE_IMAGE = /\.(png|jpe?g|gif|webp)$/i
