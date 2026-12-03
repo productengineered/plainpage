@@ -85,6 +85,25 @@ its corner, and long lines wrap so a whole prompt is in view.
   into your file, because the file is the truth.
 - **Code** — fences highlight with real grammars, set in Ioskeley Mono.
 
+## JSON Lines files
+
+A `.jsonl` or `.ndjson` file (one JSON value per line, the format training
+and evaluation data comes in) opens in a line viewer instead of the
+page. Lines are listed on the left. The selected line shows on the right
+as keys and values, and its nested objects and lists fold.
+
+- `↑` `↓` walk the lines; `⌥↑` `⌥↓` work from anywhere in the viewer.
+- `⌘F` searches every line and the list narrows to the matches.
+- `⌘G` jumps to a line by its number in the file.
+- `⌘C` with nothing selected copies the whole line as formatted JSON.
+- A line that isn't valid JSON is struck through in the list, and the
+  viewer says what's wrong and at which column.
+- `⌘E` shows the raw text to edit, as plain text: no formatting,
+  nothing rewritten. Save writes back exactly what you typed.
+
+Keys show in the order the file has them, and numbers exactly as
+written, so what you check is what the file says.
+
 ## Working with AI agents
 
 Agents that write documents for you can use response rows, copy sections,

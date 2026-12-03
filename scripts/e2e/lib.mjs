@@ -24,7 +24,11 @@ export async function launch({ files = [], edition, keepHelp = false } = {}) {
   const docs = join(dir, 'docs')
   await Promise.all([mkdirp(userData), mkdirp(docs)])
   // A fixed window so coordinates are stable across runs and machines.
-  await writeFile(join(userData, 'window-state.json'), JSON.stringify({ x: 80, y: 60, width: 1200, height: 800 }))
+  // E2E_ORIGIN="x,y" (screen points, top-left of the main display) moves
+  // it, e.g. onto a second screen so test windows stay out of the way;
+  // the size never changes, so measurements don't either.
+  const [x, y] = (process.env.E2E_ORIGIN ?? '80,60').split(',').map(Number)
+  await writeFile(join(userData, 'window-state.json'), JSON.stringify({ x, y, width: 1200, height: 800 }))
   const written = []
   for (const [name, content] of Object.entries(files)) {
     const path = join(docs, name)

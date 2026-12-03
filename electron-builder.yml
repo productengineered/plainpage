@@ -32,6 +32,12 @@ fileAssociations:
     role: Editor
     rank: Alternate
     mimeType: text/markdown
+  - ext: [jsonl, ndjson]
+    name: JSON Lines
+    description: JSON Lines data
+    role: Editor
+    rank: Alternate
+    mimeType: application/jsonl
 # foolscap://open?path=<absolute path> — becomes CFBundleURLTypes on macOS
 # (src/main/open-link.ts handles the links).
 protocols:

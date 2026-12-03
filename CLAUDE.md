@@ -12,6 +12,11 @@ There is no document model. There is no serializer. There is no round-trip.
 If a task seems to require converting the buffer to a structured model, the task
 is wrong. Stop and ask.
 
+JSON Lines files (`.jsonl`, `.ndjson`) are the one other kind of buffer: the
+buffer is still the file's text, edited as plain text with no markdown
+extensions. The viewer (`src/renderer/ui/jsonl-view.ts`) parses lines with
+`src/shared/jsonl.ts` to SHOW them and never writes a line back.
+
 ## The second rule
 
 `src/shared/markdown.ts` is the ONE markdown pipeline. Editor decorations, HTML
