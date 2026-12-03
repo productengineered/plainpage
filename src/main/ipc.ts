@@ -162,11 +162,14 @@ export function registerIpc(
     }
   })
   /* A link clicked in a document (src/main/doc-link.ts). Relative links
-   * resolve against the active tab's file — the one the click came from. */
-  ipcMain.on(IPC.openExternal, (e, url: unknown) => {
+   * resolve against the file of the document the click came from. The
+   * renderer names it: while another file is opening, the active tab is
+   * already the new, pathless one. */
+  ipcMain.on(IPC.openExternal, (e, url: unknown, docId: unknown) => {
     if (typeof url !== 'string') return
     const session = sessionFor(e.sender.id)
-    const link = resolveDocLink(url, session?.activeTab?.getPath() ?? null, probe)
+    const source = typeof docId === 'number' ? session?.tab(docId) : session?.activeTab
+    const link = resolveDocLink(url, source?.getPath() ?? null, probe)
     const failed = (message: string): void => {
       if (message) session?.notify(message)
     }

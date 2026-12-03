@@ -17,8 +17,11 @@ The examples use `BD` as the reviewer's initials. Use the reviewer's own.
   table cell, the only way to break a line there.
 - Link to other files with a path relative to the document, such as
   `[the brief](brief.md)` or `[slides](../decks/week-3.pdf)`. Clicking a
-  link to a markdown file opens it in a new Plainpage tab; other files
-  open in their own app. Encode spaces as `%20`, or wrap the path in
+  link to a markdown or `.txt` file opens it in a new Plainpage tab.
+  Common document, image, audio, and video files (PDF, Word, Excel,
+  PowerPoint, PNG, MP4, and the like) open in their own app. Any other
+  file is only shown in the file manager, never run. A link to a folder
+  opens it in the file manager. Encode spaces as `%20`, or wrap the path in
   angle brackets: `[notes](<my notes.md>)`.
 - Diagram languages such as Mermaid show as code, not as a picture.
 - Every code block gets a copy button in preview, so put anything the
