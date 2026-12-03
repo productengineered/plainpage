@@ -138,7 +138,7 @@ export function parseJson(text: string): ParseResult {
     let out = ''
     for (;;) {
       if (i >= text.length) fail('Unterminated string')
-      const ch = text[i] as string
+      const ch = text[i]
       if (ch === '"') {
         i++
         return out
