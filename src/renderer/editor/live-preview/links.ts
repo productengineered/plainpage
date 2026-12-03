@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
+import { openDocLink } from '../../ui/doc-links'
 import type { CollectCtx } from './index'
 
 /* Construct 5: links. The text stays live (accent, via the highlighter);
@@ -45,7 +46,7 @@ export function linkClickHandler(): Extension {
       if (pos === null) return false
       const url = urlAt(view, pos)
       if (!url) return false
-      window.foolscap.openExternal(url)
+      openDocLink(url)
       event.preventDefault()
       return true
     }
