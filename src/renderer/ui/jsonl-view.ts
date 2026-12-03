@@ -77,6 +77,8 @@ export class JsonlView {
     this.spacer.className = 'jsonl-spacer'
     this.rows.append(this.spacer)
     this.rows.addEventListener('scroll', () => this.paintRows())
+    // A taller window shows more rows than were built.
+    new ResizeObserver(() => this.paintRows()).observe(this.rows)
     this.rows.addEventListener('mousedown', (event) => {
       const row = event.target instanceof Element ? event.target.closest<HTMLElement>('.jsonl-row') : null
       if (!row) return
@@ -133,10 +135,16 @@ export class JsonlView {
     return Promise.resolve(true)
   }
 
+  /* A search belongs to one visit to one file: the next show (another tab,
+   * or this one after ⌘E) starts unfiltered. A reload re-shows without
+   * hiding, so it keeps the search. */
   hide(): void {
     this.finishJump(false)
     this.el.hidden = true
     this.visible = false
+    this.query = ''
+    this.search.value = ''
+    if ('highlights' in CSS) CSS.highlights.delete('fs-jsonl-match')
   }
 
   focus(): void {
