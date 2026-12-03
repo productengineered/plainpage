@@ -1047,6 +1047,7 @@ export class WindowSession {
   /* Walk every dirty tab; any Cancel aborts the whole close. */
   private async confirmCloseAll(): Promise<void> {
     const wasQuitting = this.hooks.isQuitting()
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a snapshot: tabs can close while a prompt is open
     for (const tab of [...this.tabs]) {
       if (!tab.isDirty) continue
       this.activate(tab.docId)

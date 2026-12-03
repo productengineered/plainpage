@@ -46,15 +46,14 @@ describe('construct 6: code fences', () => {
     const code = 'const a = 1\nconst b = 2'
     const ok = await fenceTestHooks.tokenize('js', code, keyFor('js', code))
     expect(ok).toBe(true)
-    const spans = fenceTestHooks.cache.get(keyFor('js', code))
-    expect(spans).toBeDefined()
-    expect(spans!.length).toBeGreaterThan(0)
-    for (const span of spans!) {
+    const spans = fenceTestHooks.cache.get(keyFor('js', code)) ?? []
+    expect(spans.length).toBeGreaterThan(0)
+    for (const span of spans) {
       expect(span.color).toMatch(/^var\(--shiki-/)
       expect(code.slice(span.start, span.end)).not.toContain('\n')
     }
     // tokens from the second line prove offsets are absolute
-    expect(spans!.some((s) => s.start >= 12)).toBe(true)
+    expect(spans.some((s) => s.start >= 12)).toBe(true)
     fenceTestHooks.cache.clear()
   })
 

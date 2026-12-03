@@ -39,7 +39,7 @@ describe('snapshot store', () => {
     const listed = await listSnapshots(dir)
     expect(listed.map((s) => s.time)).toEqual([2000, 1000])
     expect(listed[0]?.size).toBe(3)
-    expect(await readSnapshot(dir, listed[1]!.id)).toBe('one')
+    expect(await readSnapshot(dir, listed[1].id)).toBe('one')
   })
 
   it('skips a snapshot identical to the newest — bursts mint one version', async () => {
@@ -98,10 +98,10 @@ describe('selectSurvivors', () => {
     const sameDay = [now - 3 * DAY, now - 3 * DAY + HOUR]
     const sameWeek = [now - 40 * DAY, now - 40 * DAY + DAY]
     const keep = selectSurvivors([...sameDay, ...sameWeek], now)
-    expect(keep.has(sameDay[1]!)).toBe(true)
-    expect(keep.has(sameDay[0]!)).toBe(false)
-    expect(keep.has(sameWeek[1]!)).toBe(true)
-    expect(keep.has(sameWeek[0]!)).toBe(false)
+    expect(keep.has(sameDay[1])).toBe(true)
+    expect(keep.has(sameDay[0])).toBe(false)
+    expect(keep.has(sameWeek[1])).toBe(true)
+    expect(keep.has(sameWeek[0])).toBe(false)
   })
 
   it('always keeps the newest snapshot', () => {
