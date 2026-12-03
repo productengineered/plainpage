@@ -18,8 +18,8 @@ const api: FoolscapApi = {
   e2e: process.argv.includes('--foolscap-e2e'),
   setDirty: (docId, dirty) => ipcRenderer.send(IPC.dirty, docId, dirty),
   sendContent: (docId, content) => ipcRenderer.send(IPC.content, docId, content),
-  sendState: (docId, content, history, position) =>
-    ipcRenderer.send(IPC.state, docId, content, history, position),
+  sendState: (docId, content, history, position, previewing) =>
+    ipcRenderer.send(IPC.state, docId, content, history, position, previewing),
   rememberPosition: (docId, position: DocPosition) =>
     ipcRenderer.send(IPC.position, docId, position),
   autosave: (docId) => ipcRenderer.send(IPC.autosave, docId),
