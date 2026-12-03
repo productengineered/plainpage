@@ -59,6 +59,7 @@ export class AutosaveScheduler {
   }
 
   flushAll(): void {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a snapshot: the loop removes entries
     for (const docId of [...this.pending.keys()]) this.flush(docId)
   }
 
@@ -71,6 +72,7 @@ export class AutosaveScheduler {
   }
 
   cancelAll(): void {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a snapshot: the loop removes entries
     for (const docId of [...this.pending.keys()]) this.cancel(docId)
   }
 

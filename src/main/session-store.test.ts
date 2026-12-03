@@ -30,8 +30,8 @@ describe('session store', () => {
   ]
 
   const windows: WindowEntry[] = [
-    { tabs: [entries[0]!, entries[1]!], active: 1 },
-    { tabs: [entries[2]!], active: 0 }
+    { tabs: [entries[0], entries[1]], active: 1 },
+    { tabs: [entries[2]], active: 0 }
   ]
 
   it('round-trips windows of tabs — clean files, dirty buffers, untitled drafts', async () => {

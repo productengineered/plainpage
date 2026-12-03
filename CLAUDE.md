@@ -56,7 +56,7 @@ component. If a token is missing, add it to tokens.css first.
   case in `scripts/e2e/cases` for `src/renderer/main.ts`,
   `src/renderer/ui/preview.ts`, `src/main/session.ts`, `src/main/index.ts`,
   `src/main/ipc.ts`, or any IPC channel change. Decide the layer before
-  writing the change. Nothing is done until `pnpm typecheck`, `pnpm test`,
+  writing the change. Nothing is done until `pnpm typecheck`, `pnpm lint`, `pnpm test`,
   and — when the diff touches that list — `pnpm build && pnpm e2e` have
   run and passed in this session. Coverage floors in vitest.config.ts are
   a ratchet: raise them with coverage, never lower them.
@@ -89,3 +89,4 @@ pnpm dev         # run in development
 pnpm build       # production build
 pnpm test        # vitest
 pnpm typecheck   # tsc --noEmit
+pnpm lint        # oxlint --type-aware (.oxlintrc.json) + scripts/check-styles.mjs
