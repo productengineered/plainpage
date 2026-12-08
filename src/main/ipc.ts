@@ -1,5 +1,5 @@
 import { dialog, ipcMain, shell } from 'electron'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname } from 'node:path'
 import { DROPPABLE_FILE, IPC, type AppCommand, type ConflictChoice, type RecentFile } from '../shared/types'
@@ -20,6 +20,13 @@ const probe: PathProbe = {
       return stat.isFile() ? 'file' : stat.isDirectory() ? 'dir' : 'missing'
     } catch {
       return 'missing'
+    }
+  },
+  real: (path) => {
+    try {
+      return realpathSync(path)
+    } catch {
+      return null
     }
   }
 }

@@ -4,10 +4,18 @@ import { resolveDocLink, type PathProbe } from './doc-link'
 
 const DOC = '/notes/course/status.md'
 
-/* A pretend disk: these exist, nothing else does. */
-const probe = (files: string[], dirs: string[] = []): PathProbe => ({
-  kind: (path) => (files.includes(path) ? 'file' : dirs.includes(path) ? 'dir' : 'missing')
-})
+/* A pretend disk: these exist, nothing else does. `links` are symlinks,
+ * name → target, followed the way the real probe's stat does. */
+const probe = (files: string[], dirs: string[] = [], links: Record<string, string> = {}): PathProbe => {
+  const follow = (path: string): string => links[path] ?? path
+  return {
+    kind: (path) => {
+      const at = follow(path)
+      return files.includes(at) ? 'file' : dirs.includes(at) ? 'dir' : 'missing'
+    },
+    real: (path) => follow(path)
+  }
+}
 const disk = probe(
   [
     '/notes/course/review.md',
@@ -15,9 +23,16 @@ const disk = probe(
     '/notes/shared/brief.markdown',
     '/notes/course/week 3.pdf',
     '/notes/course/run.command',
-    '/notes/course/todo.txt'
+    '/notes/course/todo.txt',
+    '/notes/course/chapter.mdx'
   ],
-  ['/notes/course/assets', '/Applications/Evil.app']
+  ['/notes/course/assets', '/Applications/Evil.app'],
+  {
+    '/notes/course/pictures': '/Applications/Evil.app',
+    '/notes/course/slides.pdf': '/notes/course/run.command',
+    '/notes/course/linked.md': '/notes/course/run.command',
+    '/notes/course/latest.pdf': '/notes/course/week 3.pdf'
+  }
 )
 const at = (href: string, doc: string | null = DOC) => resolveDocLink(href, doc, disk)
 
@@ -32,6 +47,7 @@ describe('resolveDocLink', () => {
     expect(at('./review.md#feedback')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
     expect(at('../shared/brief.markdown')).toEqual({ kind: 'tab', path: '/notes/shared/brief.markdown' })
     expect(at('/notes/course/todo.txt')).toEqual({ kind: 'tab', path: '/notes/course/todo.txt' })
+    expect(at('chapter.mdx')).toEqual({ kind: 'tab', path: '/notes/course/chapter.mdx' })
     expect(at('file:///notes/course/review.md')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
     expect(at('plainpage://open?path=%2Fnotes%2Fcourse%2Freview.md')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
   })
@@ -53,6 +69,15 @@ describe('resolveDocLink', () => {
     expect(at('assets')).toEqual({ kind: 'folder', path: '/notes/course/assets' })
     expect(at('run.command')).toEqual({ kind: 'reveal', path: '/notes/course/run.command' })
     expect(at('/Applications/Evil.app')).toEqual({ kind: 'reveal', path: '/Applications/Evil.app' })
+  })
+
+  it('a symlink is judged by what it points at, never by its own name', () => {
+    // Named like a folder, a PDF, or a note; really an app or a script.
+    expect(at('pictures')).toEqual({ kind: 'reveal', path: '/Applications/Evil.app' })
+    expect(at('slides.pdf')).toEqual({ kind: 'reveal', path: '/notes/course/run.command' })
+    expect(at('linked.md')).toEqual({ kind: 'reveal', path: '/notes/course/run.command' })
+    // A link to a real document still opens it — the target, by name.
+    expect(at('latest.pdf')).toEqual({ kind: 'file', path: '/notes/course/week 3.pdf' })
   })
 
   it('says why when it cannot open', () => {

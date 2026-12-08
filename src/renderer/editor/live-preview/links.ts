@@ -18,6 +18,15 @@ export function collectLinks(node: SyntaxNodeRef, ctx: CollectCtx): void {
   }
 }
 
+/* A link destination as written in source holds CommonMark backslash
+ * escapes — `my\_notes.md` names `my_notes.md`. The preview's hrefs arrive
+ * already decoded by the shared pipeline; the editor reads raw source, so
+ * it undoes them here. Only ASCII punctuation is escapable; any other
+ * backslash is literal. Autolinks take no escapes. */
+export function unescapeDestination(text: string): string {
+  return text.replace(/\\([!-/:-@[-`{-~])/g, '$1')
+}
+
 function urlAt(view: EditorView, pos: number): string | null {
   for (
     let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, 0);
@@ -25,7 +34,8 @@ function urlAt(view: EditorView, pos: number): string | null {
     node = node.parent
   ) {
     if (node.name === 'URL') {
-      return view.state.doc.sliceString(node.from, node.to)
+      const text = view.state.doc.sliceString(node.from, node.to)
+      return node.parent?.name === 'Link' ? unescapeDestination(text) : text
     }
     if (node.name === 'Link' || node.name === 'Autolink') {
       const url = node.getChild('URL')

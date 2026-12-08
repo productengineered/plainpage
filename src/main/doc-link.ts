@@ -32,8 +32,11 @@ export type DocLink =
   | { kind: 'ignore' }
 
 export interface PathProbe {
-  /* 'missing' for anything absent or unreadable. */
+  /* 'missing' for anything absent or unreadable. Follows symlinks. */
   kind(path: string): 'file' | 'dir' | 'missing'
+  /* The path with every symlink resolved — what the system would actually
+   * open; null when it can't be resolved. */
+  real(path: string): string | null
 }
 
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i
@@ -80,10 +83,17 @@ export function resolveDocLink(href: string, docPath: string | null, probe: Path
 
   const found = probe.kind(path)
   if (found === 'missing') return { kind: 'error', message: `No file at ${path}` }
-  const ext = extname(path).toLowerCase()
+  // Decide by the target, never the link's own name: a symlink called
+  // `assets` or `notes.pdf` may point at an app or a script, and the
+  // system opens what it points at. The resolved path is also what gets
+  // opened or revealed, so the decision and the action agree.
+  const real = probe.real(path)
+  if (real === null) return { kind: 'error', message: `No file at ${path}` }
+  const ext = extname(real).toLowerCase()
   // A folder with an extension may be an app bundle: show it, don't open it.
-  if (found === 'dir') return ext === '' ? { kind: 'folder', path } : { kind: 'reveal', path }
+  if (found === 'dir') return ext === '' ? { kind: 'folder', path: real } : { kind: 'reveal', path: real }
+  // A tab keeps the name the writer linked; its content is only ever text.
   if (OPENABLE.has(ext)) return { kind: 'tab', path }
-  if (DOCUMENTS.has(ext)) return { kind: 'file', path }
-  return { kind: 'reveal', path }
+  if (DOCUMENTS.has(ext)) return { kind: 'file', path: real }
+  return { kind: 'reveal', path: real }
 }

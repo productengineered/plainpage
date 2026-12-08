@@ -2,6 +2,7 @@ import { markdownLanguage } from '@codemirror/lang-markdown'
 import { Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { collectConstructSpecs, type DecoSpec } from './index'
+import { unescapeDestination } from './links'
 
 function specs(doc: string): DecoSpec[] {
   return collectConstructSpecs(
@@ -35,5 +36,17 @@ describe('construct 5: links', () => {
     const doc = 'go to <https://a.example> now'
     const all = specs(doc)
     expect(all.some((s) => s.class?.includes('fs-url'))).toBe(false)
+  })
+})
+
+describe('unescapeDestination', () => {
+  it('drops CommonMark backslash escapes before ASCII punctuation', () => {
+    expect(unescapeDestination('my\\_notes.md')).toBe('my_notes.md')
+    expect(unescapeDestination('a\\(1\\).md')).toBe('a(1).md')
+    expect(unescapeDestination('<my\\_notes v2.md>')).toBe('<my_notes v2.md>')
+  })
+  it('keeps any other backslash literal', () => {
+    expect(unescapeDestination('C:\\notes\\a.md')).toBe('C:\\notes\\a.md')
+    expect(unescapeDestination('plain.md')).toBe('plain.md')
   })
 })
