@@ -33,6 +33,7 @@ import './styles/base.css'
 import { getSearchQuery, openSearchPanel, SearchQuery, setSearchQuery } from '@codemirror/search'
 import type { EditorState, StateCommand, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { isJsonlPath } from '../shared/jsonl'
 import { renderMarkdown } from '../shared/markdown'
 import { NEW_DOC_CURSOR, NEW_DOC_TEMPLATE, type DocPosition, type RecentFile, type TabsState } from '../shared/types'
 import {
@@ -45,6 +46,7 @@ import {
 import { beginCellEditAt, finishCellEdit, posOutsideGrid } from './editor/live-preview/table-grid'
 import { imageBlockInsertion, imagesInline, insertDroppedImages } from './editor/paste-image'
 import { createEditor } from './editor/setup'
+import { setLinkSource } from './ui/doc-links'
 import helpMd from './help.md?raw'
 import agentGuideMd from '../../docs/agents.md?raw'
 import { agentPrompt, GUIDE_TOPICS, type GuideTopic } from './agent-guide'
@@ -68,6 +70,7 @@ import {
 import { hideConflictBar, showConflictBar, showToast, showUpdateReadyToast } from './ui/notice'
 import { Outline } from './ui/outline'
 import { Palette, type PaletteCommand } from './ui/palette'
+import { JsonlView } from './ui/jsonl-view'
 import { Preview } from './ui/preview'
 import { Settings } from './ui/settings'
 import { TableControls } from './ui/table-controls'
@@ -222,14 +225,15 @@ async function enterPreview(nearPos?: number): Promise<void> {
   try {
     // Render before hiding the editor: while the pipeline works, the user
     // sees their document as text — never blank paper.
-    const shown = await preview.show(editor.getContent(), displayedDoc()?.dir ?? null, at)
+    const pane = displayedIsJsonl() ? jsonlView : preview
+    const shown = await pane.show(editor.getContent(), displayedDoc()?.dir ?? null, at)
     if (gen !== previewGen) {
       // Superseded. A newer enter (another tab's file, opened mid-render)
       // resolved this show false and owns the pane — nothing to undo. Only
       // when the pane did show — the user left preview while it rendered —
       // does it go back, and focus with it.
       if (shown) {
-        preview.hide()
+        pane.hide()
         editor.view.focus()
       }
       return
@@ -253,13 +257,9 @@ function exitPreview(pos?: number, screenTop?: number): void {
   document.documentElement.classList.remove('previewing')
   // No explicit target (⌘E, Escape): land where the reader was scrolled,
   // measured while the pane still has geometry.
-  const target =
-    pos !== undefined
-      ? { pos, top: screenTop }
-      : preview.visible
-        ? (preview.visibleAnchor() ?? undefined)
-        : undefined
+  const target = pos !== undefined ? { pos, top: screenTop } : (reader()?.visibleAnchor() ?? undefined)
   preview.hide()
+  jsonlView.hide()
   if (target) {
     const anchor = Math.min(target.pos, editor.view.state.doc.length)
     // The page holds still: the anchor's line lands at the viewport height
@@ -288,7 +288,7 @@ function exitPreview(pos?: number, screenTop?: number): void {
 }
 
 function togglePreview(): void {
-  if (preview.visible || previewEntering) exitPreview()
+  if (reading()) exitPreview()
   else void enterPreview()
 }
 
@@ -297,8 +297,9 @@ function togglePreview(): void {
  * keeps it per file and hands it back on the next open. ---- */
 
 function whereabouts(): DocPosition | null {
-  if (preview.visible) {
-    const anchor = preview.visibleAnchor()
+  const pane = reader()
+  if (pane) {
+    const anchor = pane.visibleAnchor()
     return anchor ? { head: anchor.pos, top: anchor.pos } : null
   }
   const view = editor.view
@@ -320,6 +321,26 @@ function rememberWhereabouts(): void {
   if (doc.path) window.foolscap.rememberPosition(displayedId, position)
 }
 
+/* ---- The JSON Lines viewer: a .jsonl file reads here, in the preview's
+ * place. Constructed after `preview` and before `helpPreview` so help
+ * still stacks above it. ---- */
+
+const jsonlView = new JsonlView()
+
+/* What the displayed document reads as: its file's type decides. */
+const displayedIsJsonl = (): boolean => isJsonlPath(displayedDoc()?.path ?? null)
+
+/* The reading pane, whichever kind is up — the markdown preview or the
+ * JSONL viewer. Null while the editor shows. */
+function reader(): Preview | JsonlView | null {
+  if (preview.visible) return preview
+  if (jsonlView.visible) return jsonlView
+  return null
+}
+
+/* In reading mode, or on the way into it. */
+const reading = (): boolean => reader() !== null || previewEntering
+
 /* ---- Help: a markdown document rendered by the same preview machinery it
  * explains. Overlays whatever you're doing; leaves the buffer untouched.
  * Constructed after `preview` so it stacks above it. ---- */
@@ -330,7 +351,8 @@ function toggleHelp(): void {
   if (helpPreview.visible) {
     helpPreview.hide()
     // Help can overlay the preview pane; scrolling must return to it.
-    if (preview.visible) preview.focus()
+    const pane = reader()
+    if (pane) pane.focus()
     else editor.view.focus()
   } else {
     // Help covers the page; a find bar left open under it would keep
@@ -350,6 +372,9 @@ function openFind(): void {
   const seed = selected !== '' && !selected.includes('\n') ? selected : undefined
   if (helpPreview.visible) {
     helpPreview.openFind(seed)
+  } else if (jsonlView.visible) {
+    // The viewer's search filters the line list.
+    jsonlView.openFind(seed)
   } else if (preview.visible) {
     const editorQuery = getSearchQuery(editor.view.state).search
     preview.openFind(seed ?? (editorQuery !== '' ? editorQuery : undefined))
@@ -412,13 +437,15 @@ const settings = new Settings({
   }
 })
 
+setLinkSource(() => displayedId)
+
 const versions = new Versions({
   currentDocId: () => displayedId,
   // Through a normal transaction, never the disk: ⌘Z undoes a restore, and
   // the usual save path (autosave included) carries it to the file.
   restore: (content) => {
     if (helpPreview.visible) toggleHelp()
-    if (preview.visible || previewEntering) exitPreview()
+    if (reading()) exitPreview()
     const state = editor.view.state
     editor.view.dispatch({
       changes: { from: 0, to: state.doc.length, insert: content },
@@ -433,7 +460,8 @@ const versions = new Versions({
 /* Menu accelerators arrive here even while an overlay is up; formatting only
  * makes sense against a visible buffer with a caret in it. */
 function formatInEditor(command: StateCommand): void {
-  if (preview.visible || previewEntering || helpPreview.visible) return
+  // Formatting types markdown; a JSONL file is data, never formatted.
+  if (reading() || helpPreview.visible || displayedIsJsonl()) return
   editor.view.focus()
   command(editor.view)
 }
@@ -479,7 +507,11 @@ function withPath(run: (path: string) => void): void {
  * every other piece of feedback lives. */
 async function copyRichText(): Promise<void> {
   if (displayedId === null) return
+  // Main refuses a JSON Lines file and says why; a failure toast here
+  // would bury that with a build error that never happened.
+  const refused = displayedIsJsonl()
   const copied = await window.foolscap.copyRichText(displayedId)
+  if (!copied && refused) return
   showToast(copied ? 'Copied with formatting.' : 'That copy could not be built.')
 }
 
@@ -635,7 +667,11 @@ window.addEventListener(
     e.preventDefault()
     e.stopPropagation()
     if (verdict === 'reject') {
-      showToast('Drop markdown (.md, .markdown, .mdx, .txt) to open it, or images (.png, .jpg, .gif, .webp) to place them.')
+      showToast('Drop markdown (.md, .markdown, .mdx, .txt) or JSON Lines (.jsonl, .ndjson) to open it, or images (.png, .jpg, .gif, .webp) to place them.')
+      return
+    }
+    if (verdict === 'image' && displayedIsJsonl()) {
+      showToast('Images go into markdown documents — a JSON Lines file holds data only.')
       return
     }
     if (verdict === 'image') {
@@ -716,7 +752,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && helpPreview.visible) {
     e.preventDefault()
     toggleHelp()
-  } else if (e.key === 'Escape' && (preview.visible || previewEntering)) {
+  } else if (e.key === 'Escape' && reading()) {
     e.preventDefault()
     exitPreview()
   }
@@ -744,9 +780,9 @@ function display(docId: number): void {
   if (displayedId !== null) autosaveScheduler.flush(displayedId)
   const prev = displayedDoc()
   // The outgoing tab's mode goes with it, to come back as it was left.
-  if (prev) prev.previewing = preview.visible || previewEntering
+  if (prev) prev.previewing = reading()
   // Leave preview first: its exit dispatch must land in the old buffer.
-  if (preview.visible || previewEntering) exitPreview()
+  if (reading()) exitPreview()
   if (prev) {
     prev.state = editor.view.state
     prev.scrollTop = editor.view.scrollDOM.scrollTop
@@ -844,7 +880,13 @@ window.foolscap.onLoad((loaded) => {
         : doc.path === null && doc.content === NEW_DOC_TEMPLATE
           ? NEW_DOC_CURSOR
           : 0
-  const state = editor.makeState(doc.content, anchor, doc.dir, doc.history ?? null)
+  const state = editor.makeState(
+    doc.content,
+    anchor,
+    doc.dir,
+    doc.history ?? null,
+    isJsonlPath(doc.path) ? 'jsonl' : 'markdown'
+  )
   // Existing clean documents open in preview; new, empty, or restored-dirty
   // ones go straight to the editor. Double-click (or ⌘E / Escape) edits.
   // Reloads (disk watcher, conflict Reload) never change the mode: staying
@@ -856,7 +898,7 @@ window.foolscap.onLoad((loaded) => {
   const previewing =
     doc.reason === 'reload'
       ? doc.docId === displayedId
-        ? preview.visible || previewEntering
+        ? reading()
         : (before?.previewing ?? false)
       : doc.reason === 'transfer'
         ? doc.previewing === true
@@ -893,7 +935,9 @@ window.foolscap.onLoad((loaded) => {
   }
   if (doc.docId !== displayedId) return
   if (doc.reason === 'reload') {
-    if (preview.visible) void enterPreview(0)
+    // A JSONL file appended to while open keeps its selected line.
+    if (jsonlView.visible) void enterPreview(jsonlView.visibleAnchor()?.pos ?? 0)
+    else if (preview.visible) void enterPreview(0)
   } else if (previewing) {
     // As on a tab switch: the source never paints on its way to preview.
     document.documentElement.classList.add('previewing')
@@ -909,9 +953,16 @@ window.foolscap.onSaved((saved) => {
   // Only Save As moves the document; a plain save must not reconfigure the
   // folder facet, which rebuilds every image widget for nothing.
   const moved = doc.dir !== saved.dir
+  const wasJsonl = isJsonlPath(doc.path)
   doc.path = saved.path
   doc.dir = saved.dir
-  if (moved && saved.docId === displayedId) editor.setDocDir(saved.dir)
+  if (wasJsonl !== isJsonlPath(saved.path)) {
+    // Save As changed what the file is (notes.md → data.jsonl): the buffer
+    // takes the other kind's editor, undo history and caret kept.
+    rekind(saved.docId, doc)
+  } else if (moved && saved.docId === displayedId) {
+    editor.setDocDir(saved.dir)
+  }
   if (doc.editedSinceContentSent) {
     // Edits landed after the save's snapshot: the file is already stale.
     // Stay dirty — and tell main so, since its session cleared its own flag
@@ -924,6 +975,30 @@ window.foolscap.onSaved((saved) => {
     autosaveScheduler.cancel(saved.docId)
   }
 })
+
+function rekind(docId: number, doc: OpenDoc): void {
+  const shown = docId === displayedId
+  // Leaving the reading pane first hands its place (the selected JSONL
+  // line, the previewed block) to the editor caret, which the new state
+  // then carries back in; captured after, it would restart at the caret
+  // the reading pane never moved.
+  const wasReading = shown && reading()
+  if (wasReading) exitPreview()
+  const current = shown ? editor.view.state : doc.state
+  const state = editor.makeState(
+    current.doc.toString(),
+    current.selection.main.head,
+    doc.dir,
+    editor.serializeHistory(current),
+    isJsonlPath(doc.path) ? 'jsonl' : 'markdown'
+  )
+  doc.state = state
+  if (!shown) return
+  editor.view.setState(state)
+  outline.refresh()
+  modes.refresh()
+  if (wasReading) void enterPreview(state.selection.main.head)
+}
 
 window.foolscap.onRequestContent((docId) => {
   const doc = docs.get(docId)
@@ -942,7 +1017,7 @@ window.foolscap.onRequestState((docId) => {
     state?.doc.toString() ?? '',
     state ? editor.serializeHistory(state) : null,
     docId === displayedId ? whereabouts() : (doc?.position ?? null),
-    docId === displayedId ? preview.visible || previewEntering : (doc?.previewing ?? false)
+    docId === displayedId ? reading() : (doc?.previewing ?? false)
   )
   if (doc) doc.editedSinceContentSent = false
 })
@@ -993,7 +1068,8 @@ if (window.foolscap.e2e) {
       docs,
       displayed: () => displayedId,
       tabs: () => tabsState,
-      preview
+      preview,
+      jsonl: jsonlView
     }
   })
 }

@@ -21,6 +21,12 @@ describe('parseOpenLink', () => {
     expect(parseOpenLink(link('/a/b.TXT'), files('/a/b.TXT'))).toEqual({ ok: true, path: '/a/b.TXT' })
   })
 
+  it('accepts JSON Lines files', () => {
+    for (const path of ['/a/data.jsonl', '/a/events.NDJSON']) {
+      expect(parseOpenLink(link(path), files(path))).toEqual({ ok: true, path })
+    }
+  })
+
   it('ignores other query parameters', () => {
     expect(parseOpenLink(link('/a/b.md', '&line=4&exec=rm'), files('/a/b.md'))).toEqual({
       ok: true,

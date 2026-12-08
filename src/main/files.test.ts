@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyEol, assetName, atomicWriteFile, detectEol, renameOver, tempName, timestampName } from './files'
+import { applyEol, assetName, atomicWriteFile, detectEol, renameOver, sameFile, tempName, timestampName } from './files'
 
 describe('tempName', () => {
   it('never repeats for the same target', () => {
@@ -157,5 +157,30 @@ describe('renameOver', () => {
     const missing = locked('ENOENT', 1)
     await expect(renameOver('a', 'b', 'win32', missing.doRename)).rejects.toThrow('ENOENT')
     expect(missing.calls()).toBe(1)
+  })
+})
+
+describe('sameFile', () => {
+  const links: Record<string, string> = { '/notes/alias.md': '/notes/review.md', '/notes/review.md': '/notes/review.md' }
+  const real = (p: string): string | null => links[p] ?? null
+  it('a symlink and its target are the same file', () => {
+    expect(sameFile('/notes/alias.md', '/notes/review.md', real)).toBe(true)
+    expect(sameFile('/notes/review.md', '/notes/alias.md', real)).toBe(true)
+  })
+  it('equal paths match even when neither resolves; different unresolvable paths do not', () => {
+    expect(sameFile('/gone/a.md', '/gone/a.md', real)).toBe(true)
+    expect(sameFile('/gone/a.md', '/gone/b.md', real)).toBe(false)
+  })
+  it('resolves through the real file system by default', async () => {
+    const { mkdtemp: mk, symlink, writeFile: wf, rm: rmr } = await import('node:fs/promises')
+    const dir = await mk(join(tmpdir(), 'samefile-'))
+    try {
+      await wf(join(dir, 'note.md'), 'x')
+      await symlink(join(dir, 'note.md'), join(dir, 'alias.md'))
+      expect(sameFile(join(dir, 'alias.md'), join(dir, 'note.md'))).toBe(true)
+      expect(sameFile(join(dir, 'other.md'), join(dir, 'note.md'))).toBe(false)
+    } finally {
+      await rmr(dir, { recursive: true, force: true })
+    }
   })
 })

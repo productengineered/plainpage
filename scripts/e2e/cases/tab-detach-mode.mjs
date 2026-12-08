@@ -1,5 +1,6 @@
 /* A tab dragged out into its own window keeps the mode it had: a preview
- * tab still previews, an editor tab still edits. The drag gesture itself is
+ * tab still previews, an editor tab still edits, a JSON Lines tab still
+ * shows its line list. The drag gesture itself is
  * renderer-only; the case calls the same IPC the drop sends. */
 import { expect, launch, longDocument, sleep } from '../lib.mjs'
 
@@ -14,12 +15,12 @@ async function detach(app, docId) {
 }
 
 export async function run() {
-  const files = { 'one.md': longDocument(), 'two.md': '# Two\n\ntext\n', 'three.md': '# Three\n\ntext\n' }
+  const files = { 'one.md': longDocument(), 'two.md': '# Two\n\ntext\n', 'three.md': '# Three\n\ntext\n', 'log.jsonl': '{"a":1}\n{"a":2}\n' }
   const app = await launch({ files })
   try {
     await sleep(800)
     const ids = await app.evaluate(`$.tabs().tabs.map(t => t.docId)`)
-    expect(ids.length, 'three tabs').toBe(3)
+    expect(ids.length, 'four tabs').toBe(4)
 
     // A previewing tab, scrolled partway down, leaves in preview.
     await app.evaluate(`window.foolscap.tabActivate(${ids[0]})`)
@@ -42,6 +43,12 @@ export async function run() {
     expect(await app.previewVisible(), 'two.md edits before the drag').toBe(false)
     const editWin = await detach(app, ids[1])
     expect(await editWin.previewVisible(), 'two.md still edits in its new window').toBe(false)
+
+    // A JSON Lines tab leaves in its viewer, not as raw text.
+    await app.evaluate(`window.foolscap.tabActivate(${ids[3]})`)
+    await app.until(`$.displayed() === ${ids[3]} && $.jsonl.visible`, { label: 'log.jsonl in its viewer' })
+    const jsonlWin = await detach(app, ids[3])
+    await jsonlWin.until(`$.jsonl.visible`, { label: 'log.jsonl still in its viewer in its new window' })
 
     // The window they left keeps its last tab, in preview.
     expect(await app.evaluate(`$.tabs().tabs.length`), 'one tab left behind').toBe(1)

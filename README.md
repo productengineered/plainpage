@@ -20,7 +20,8 @@ what you wrote.
 ## What it does
 
 - Files open where you left them; ⇧⌘T reopens a closed tab; drop an image from Finder or File Explorer or paste a URL over a selection and the markdown writes itself
-- Live preview of every markdown construct: headings (Fraunces, real optical sizing), emphasis, lists with hanging indents and real bullets, links (⌘-click, or Ctrl-click on Windows, to open), Shiki-highlighted code fences, inline images, blockquotes, rules, task-list checkboxes you can tick in the editor or the rendered preview, and tables that render as a real grid and edit in place (click a cell and type; ⌥-click for the pipe source with its normalizing formatter, drag-to-resize columns, and hover column controls)
+- Live preview of every markdown construct: headings (Fraunces, real optical sizing), emphasis, lists with hanging indents and real bullets, links (⌘-click, or Ctrl-click on Windows, to open; a link to another markdown file opens it in a new tab, and one to a PDF or other document opens it in its own app), Shiki-highlighted code fences, inline images, blockquotes, rules, task-list checkboxes you can tick in the editor or the rendered preview, and tables that render as a real grid and edit in place (click a cell and type; ⌥-click for the pipe source with its normalizing formatter, drag-to-resize columns, and hover column controls)
+- JSON Lines viewer: `.jsonl` and `.ndjson` files open as a searchable line list beside the selected line's key/value tree (folding, ⌘G to jump to a line, malformed lines flagged with the column at fault); ⌘E edits the raw text. Keys stay in file order and numbers exactly as written ([more](#json-lines-files))
 - Copy sections: wrap text in `<!-- copy -->` … `<!-- /copy -->` and the preview gives it a one-click copy button that keeps bullets and bold ([how](#copy-sections))
 - Atomic saves — temp file, fsync, rename; a crash can never truncate your manuscript
 - Autosave with a browsable version history (File ▸ Browse Versions…), restores that ⌘Z undoes, and an undo stack that survives relaunch
@@ -142,6 +143,29 @@ To hand it to an agent:
   `https://raw.githubusercontent.com/productengineered/plainpage/main/docs/agents.md`
   before it writes a document for you.
 
+## JSON Lines files
+
+Plainpage reads `.jsonl` and `.ndjson` files, one JSON value per line, the
+way datasets for fine-tuning and evaluation come. It replaces
+[Parsely](https://github.com/productengineered/parsely), the separate viewer
+this grew out of.
+
+- **The line list** on the left shows every line with its number in the
+  file. Lines that aren't valid JSON are struck through. ⌘F (Ctrl+F)
+  searches every line and narrows the list, and ⌘G (Ctrl+G) jumps to a
+  line number.
+- **The selected line** shows on the right as keys and values, with
+  nested objects and lists folding. A broken line shows its raw text and
+  what's wrong, column included.
+- **What you see is what the file says.** Keys stay in file order (even
+  `"10"` before `"2"`), duplicate keys both show, and numbers keep their
+  written form (`1.0`, and integers beyond 2^53).
+- **Copy** a line as formatted JSON with the button, or with ⌘C (Ctrl+C)
+  when nothing is selected.
+- **Edit** with ⌘E: the raw text, as plain text, with none of the
+  markdown helpers that type or rewrite for you. Saving writes back
+  exactly what's there.
+
 ## Opening files by link
 
 Other apps and web pages can open a document in Plainpage with a link:
@@ -151,8 +175,8 @@ plainpage://open?path=<URL-encoded absolute path>
 plainpage://open?path=%2FUsers%2Fyou%2Fnotes%2Fbrief.md
 ```
 
-The path must be absolute and point at an existing `.md`, `.markdown`, or
-`.txt` file; anything else shows a short error and opens nothing. A file
+The path must be absolute and point at an existing `.md`, `.markdown`,
+`.txt`, `.jsonl`, or `.ndjson` file; anything else shows a short error and opens nothing. A file
 that's already open gets its tab brought forward instead of a second copy.
 From a terminal:
 

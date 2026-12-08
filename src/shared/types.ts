@@ -85,9 +85,10 @@ export interface TabsState {
 
 export type ConflictChoice = 'reload' | 'keep'
 
-/* File types Foolscap opens via drag-and-drop. One definition for both the
- * renderer's drop filter and main's openDropped validation. */
-export const DROPPABLE_FILE = /\.(md|markdown|mdx|txt)$/i
+/* File types Foolscap opens via drag-and-drop: markdown and text, and JSON
+ * Lines (shared/jsonl.ts). One definition for both the renderer's drop
+ * filter and main's openDropped validation. */
+export const DROPPABLE_FILE = /\.(md|markdown|mdx|txt|jsonl|ndjson)$/i
 /* Image files Foolscap places into the document on drop, the way a paste
  * does — into assets/ beside the file, linked relatively. */
 export const DROPPABLE_IMAGE = /\.(png|jpe?g|gif|webp)$/i
@@ -242,7 +243,11 @@ export interface FoolscapApi {
   historyList(docId: number): Promise<HistoryEntry[]>
   historyRead(docId: number, id: string): Promise<string | null>
   resolveConflict(docId: number, choice: ConflictChoice): void
-  openExternal(url: string): void
+  /* A link clicked in the document, as written: web links go to the
+   * browser, file links open in a tab or their own app (main/doc-link.ts).
+   * docId is the document the link sits in; relative links resolve
+   * against its file. */
+  openExternal(url: string, docId?: number): void
   exec(command: AppCommand): void
   /* Returns the relative markdown path, or null for an unsaved document. A
    * dropped file offers its name; a clipboard paste has none. */

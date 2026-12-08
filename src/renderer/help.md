@@ -77,13 +77,36 @@ its corner, and long lines wrap so a whole prompt is in view.
 - **Emphasis** — `⌘B` and `⌘I` wrap the selection (or the word under the
   caret) and unwrap it if it's already formatted. The buffer stays plain
   markdown either way — the shortcut just types the stars for you.
-- **Links** — `⌘`-click opens them in your browser. `⇧⌘K` turns the
-  selection into `[text]()` with the caret waiting in the parens — or
-  just select some words and paste a URL over them.
+- **Links** — `⌘`-click one in the editor, or click it in the finished
+  page (`⌘E`). Web links open in your browser. A link to another markdown
+  file (`[notes](notes.md)`, relative to this document, or a full path)
+  opens it in a new tab; a link to a PDF, Word file, image, or other
+  document opens it in its own app. `⇧⌘K` turns the selection into
+  `[text]()` with the caret waiting in the parens — or just select some
+  words and paste a URL over them.
 - **Task lists** — `- [ ]` becomes a checkbox you can actually click,
   in the editor or the finished page (`⌘E`); ticking it writes the `x`
   into your file, because the file is the truth.
 - **Code** — fences highlight with real grammars, set in Ioskeley Mono.
+
+## JSON Lines files
+
+A `.jsonl` or `.ndjson` file (one JSON value per line, the format training
+and evaluation data comes in) opens in a line viewer instead of the
+page. Lines are listed on the left. The selected line shows on the right
+as keys and values, and its nested objects and lists fold.
+
+- `↑` `↓` walk the lines; `⌥↑` `⌥↓` work from anywhere in the viewer.
+- `⌘F` searches every line and the list narrows to the matches.
+- `⌘G` jumps to a line by its number in the file.
+- `⌘C` with nothing selected copies the whole line as formatted JSON.
+- A line that isn't valid JSON is struck through in the list, and the
+  viewer says what's wrong and at which column.
+- `⌘E` shows the raw text to edit, as plain text: no formatting,
+  nothing rewritten. Save writes back exactly what you typed.
+
+Keys show in the order the file has them, and numbers exactly as
+written, so what you check is what the file says.
 
 ## Working with AI agents
 
