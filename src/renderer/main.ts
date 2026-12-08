@@ -1009,7 +1009,7 @@ window.foolscap.onRequestState((docId) => {
     state?.doc.toString() ?? '',
     state ? editor.serializeHistory(state) : null,
     docId === displayedId ? whereabouts() : (doc?.position ?? null),
-    docId === displayedId ? preview.visible || previewEntering : (doc?.previewing ?? false)
+    docId === displayedId ? reading() : (doc?.previewing ?? false)
   )
   if (doc) doc.editedSinceContentSent = false
 })
