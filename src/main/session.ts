@@ -38,6 +38,15 @@ const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdx'] }]
 /* App-unique tab identity; ids never recycle within a run. */
 let nextDocId = 1
 
+/* What a dragged-out tab takes with it to its new window. */
+interface TabTransfer {
+  content: string
+  dirty: boolean
+  history: string | null
+  position: DocPosition | null
+  previewing: boolean
+}
+
 function readPosition(value: unknown): DocPosition | null {
   if (typeof value !== 'object' || value === null) return null
   const p = value as Record<string, unknown>
@@ -208,11 +217,14 @@ export class TabSession {
     this.load(NEW_DOC_TEMPLATE)
   }
 
-  /* A detached tab arriving in its new window, buffer and undo history
-   * carried over. */
-  loadTransferred(content: string, dirty: boolean, history: string | null): void {
-    this.dirty = dirty
-    this.load(content, dirty, 'transfer', history)
+  /* A detached tab arriving in its new window: buffer, undo history, place
+   * in the document, and preview-or-editor mode all carried over. */
+  loadTransferred(transfer: TabTransfer): void {
+    this.dirty = transfer.dirty
+    this.load(transfer.content, transfer.dirty, 'transfer', transfer.history, {
+      position: transfer.position,
+      previewing: transfer.previewing
+    })
   }
 
   /* Save the buffer. Returns true on success, false if the user cancelled a
@@ -552,7 +564,8 @@ export class TabSession {
     content: string,
     dirty = false,
     reason: LoadReason = 'open',
-    history: string | null = null
+    history: string | null = null,
+    carried: { position: DocPosition | null; previewing: boolean } | null = null
   ): void {
     if (this.win.isDestroyed()) return
     this.dirty = dirty
@@ -566,7 +579,8 @@ export class TabSession {
       dirty,
       reason,
       history,
-      position: reason === 'open' && this.path ? positions.recall(this.path) : null
+      position: carried ? carried.position : reason === 'open' && this.path ? positions.recall(this.path) : null,
+      ...(carried ? { previewing: carried.previewing } : {})
     }
     this.win.webContents.send(IPC.load, payload)
   }
@@ -589,14 +603,15 @@ export class TabSession {
    * undo stack per keystroke-debounce would be pure waste. */
   getRendererState(
     timeoutMs?: number
-  ): Promise<{ content: string; history: string | null; position: DocPosition | null }> {
+  ): Promise<{ content: string; history: string | null; position: DocPosition | null; previewing: boolean }> {
     return this.rendererRoundtrip(
       IPC.requestState,
       IPC.state,
       (args) => ({
         content: typeof args[0] === 'string' ? args[0] : '',
         history: typeof args[1] === 'string' ? args[1] : null,
-        position: readPosition(args[2])
+        position: readPosition(args[2]),
+        previewing: args[3] === true
       }),
       timeoutMs
     )
@@ -697,12 +712,7 @@ export class WindowSession {
   private pendingRestore: WindowEntry | null = null
   private pendingHelp = false
   private pendingNotices: string[] = []
-  private pendingAdopt: {
-    tab: TabSession
-    content: string
-    dirty: boolean
-    history: string | null
-  } | null = null
+  private pendingAdopt: { tab: TabSession; transfer: TabTransfer } | null = null
 
   constructor(
     readonly window: BrowserWindow,
@@ -719,7 +729,7 @@ export class WindowSession {
       if (this.pendingAdopt) {
         const adopt = this.pendingAdopt
         this.pendingAdopt = null
-        this.finishAdopt(adopt.tab, adopt.content, adopt.dirty, adopt.history)
+        this.finishAdopt(adopt.tab, adopt.transfer)
       }
       for (const path of this.pendingPaths.splice(0)) void this.openPath(path)
       // A window that arrived with nothing to show opens an untitled tab. A
@@ -909,39 +919,34 @@ export class WindowSession {
   /* Drag-out, source side: pull the buffer (edits and undo history travel
    * with the tab), remove the tab from this strip, and hand the session
    * over. Null when the tab can't leave (sole tab, or a wedged renderer). */
-  async extractTab(
-    docId: number
-  ): Promise<{ tab: TabSession; content: string; dirty: boolean; history: string | null } | null> {
+  async extractTab(docId: number): Promise<{ tab: TabSession; transfer: TabTransfer } | null> {
     const tab = this.tab(docId)
     if (!tab || this.tabs.length <= 1) return null
-    let content: string
-    let history: string | null
+    let transfer: TabTransfer
     try {
       const state = await tab.getRendererState(2000)
-      content = state.content
-      history = state.history
+      transfer = { ...state, dirty: tab.isDirty }
     } catch {
       return null
     }
-    const dirty = tab.isDirty
     this.removeTab(tab)
-    return { tab, content, dirty, history }
+    return { tab, transfer }
   }
 
   /* Drag-out, target side: the same TabSession, re-homed. */
-  adoptTab(tab: TabSession, content: string, dirty: boolean, history: string | null): void {
+  adoptTab(tab: TabSession, transfer: TabTransfer): void {
     if (!this.ready) {
-      this.pendingAdopt = { tab, content, dirty, history }
+      this.pendingAdopt = { tab, transfer }
       return
     }
-    this.finishAdopt(tab, content, dirty, history)
+    this.finishAdopt(tab, transfer)
   }
 
-  private finishAdopt(tab: TabSession, content: string, dirty: boolean, history: string | null): void {
+  private finishAdopt(tab: TabSession, transfer: TabTransfer): void {
     tab.rehost(this)
     this.tabs.push(tab)
     this.activeIndex = this.tabs.length - 1
-    tab.loadTransferred(content, dirty, history)
+    tab.loadTransferred(transfer)
     this.broadcast()
   }
 
