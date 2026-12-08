@@ -363,7 +363,7 @@ if (!gotLock) {
     void persistAndQuit()
   })
 
-  app.whenReady().then(async () => {
+  void app.whenReady().then(async () => {
     for (const path of pathsFromArgv(process.argv, process.cwd(), argvFilter())) {
       pendingOpens.push(path)
     }

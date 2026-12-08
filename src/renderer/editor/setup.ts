@@ -92,7 +92,10 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks): EditorHan
     }),
     livePreview(),
     tableNormalizer(),
-    pasteImage(hooks.onNoDocumentForPaste, hooks.onPasteFailed),
+    pasteImage(
+      () => hooks.onNoDocumentForPaste(),
+      () => hooks.onPasteFailed()
+    ),
     pasteLink(),
     foolscapTheme()
   ]

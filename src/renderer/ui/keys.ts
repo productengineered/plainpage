@@ -41,6 +41,7 @@ export function localizeKeys(text: string, platform: string): string {
     .replace(/<!-- \/?(mac|pc) -->\n?/g, '')
   if (mac) return kept
   return kept.replace(/([⌃⌥⇧⌘]+)([A-Za-z0-9]+|[^\s`⌃⌥⇧⌘|A-Za-z0-9]?)/g, (_m, glyphs: string, key: string) =>
+    // oxlint-disable-next-line typescript/no-misused-spread -- modifier glyphs are single code points
     formatKeys(platform, [...[...glyphs].map((g) => GLYPH_MOD[g] ?? g), key.replace('−', '-')])
   )
 }

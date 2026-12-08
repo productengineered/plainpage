@@ -73,8 +73,7 @@ function preElements(tree: HastNode): HastNode[] {
 interface StampCarrier {
   data: object
 }
-const codeStamps = (file: StampCarrier): { codeStamps?: unknown[] } =>
-  file.data as { codeStamps?: unknown[] }
+const codeStamps = (file: StampCarrier): { codeStamps?: unknown[] } => file.data
 
 /* Stamp each element with its source offset (data-pos). Preview mode uses
  * this to map a double-click back into the editor; exports never enable it,

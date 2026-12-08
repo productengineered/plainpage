@@ -89,7 +89,7 @@ describe('AutosaveScheduler', () => {
     sched.changed(3)
     sched.cancel(2)
     sched.flushAll()
-    expect(saved.sort()).toEqual([1, 3])
+    expect(saved.sort((a, b) => a - b)).toEqual([1, 3])
     timers.advance(5000)
     expect(saved.length).toBe(2)
   })

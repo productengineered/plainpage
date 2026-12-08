@@ -805,6 +805,7 @@ window.foolscap.onTabs((state) => {
   tabBar?.update(state)
   // Tabs main no longer lists are gone for good — drop their buffers.
   const alive = new Set(state.tabs.map((t) => t.docId))
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a snapshot: the loop removes entries
   for (const id of [...docs.keys()]) {
     if (!alive.has(id)) {
       // A closed tab's last position, read while its buffer is still up.
