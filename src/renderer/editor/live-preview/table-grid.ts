@@ -99,6 +99,22 @@ export function collectTableGrids(
  * normalizer uses. Read-only in v1 — a click places the caret at the
  * clicked cell's exact source offset, which reveals the source. ---- */
 
+/* Rendered heights of recently committed tables, keyed by their new text
+ * (a widget is keyed on text alone, so equal text renders equally). A
+ * handful is plenty: a hint only has to outlive the measure pass right
+ * after its commit. */
+const heightHints = new Map<string, number>()
+const HEIGHT_HINTS = 16
+
+function hintHeight(text: string, height: number): void {
+  heightHints.delete(text)
+  heightHints.set(text, height)
+  if (heightHints.size > HEIGHT_HINTS) {
+    const oldest = heightHints.keys().next()
+    if (!oldest.done) heightHints.delete(oldest.value)
+  }
+}
+
 class TableGridWidget extends WidgetType {
   constructor(readonly text: string) {
     super()
@@ -110,6 +126,15 @@ class TableGridWidget extends WidgetType {
    * via posAtDOM. */
   override eq(other: TableGridWidget): boolean {
     return other.text === this.text
+  }
+
+  /* Until CodeMirror measures a rebuilt widget it sizes it from this —
+   * by default one line. A tall table rebuilt by a cell commit while the
+   * page is scrolled inside it would collapse to a line in the height
+   * map, and the viewport recomputed from that lands screens further
+   * down. The commit leaves the table's last rendered height here. */
+  override get estimatedHeight(): number {
+    return heightHints.get(this.text) ?? -1
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -606,6 +631,9 @@ class CellEditor {
         ? formatTable(insertRow(parseTable(afterCell), parseTable(afterCell).rows.length - 1))
         : afterCell
       if (next !== grid.text) {
+        // The DOM already shows the edit, so its height is the rebuilt
+        // widget's (an appended row lands below anything in view).
+        hintHeight(next, s.wrap.offsetHeight)
         this.view.dispatch({
           changes: { from: grid.from, to: grid.to, insert: next },
           userEvent: 'input',
