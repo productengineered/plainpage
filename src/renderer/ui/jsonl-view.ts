@@ -1,6 +1,7 @@
 import {
   lineIndexAt,
   lineMatches,
+  matchOffsets,
   linePreview,
   parseJson,
   plainValue,
@@ -130,7 +131,10 @@ export class JsonlView {
     this.visible = true
     this.rowHeight = this.measureRow()
     this.applySearch(this.query, false)
-    this.select(this.lines.length === 0 ? -1 : lineIndexAt(this.lines, nearPos), 'center')
+    // A reload keeps the search; the line at nearPos may no longer match
+    // it, and the detail must never show a line the list hides.
+    const near = this.lines.length === 0 ? -1 : lineIndexAt(this.lines, nearPos)
+    this.select(this.shown.includes(near) ? near : (this.shown[0] ?? -1), 'center')
     this.focus()
     return Promise.resolve(true)
   }
@@ -482,11 +486,10 @@ export class JsonlView {
     for (const scope of this.el.querySelectorAll('.jsonl-match-scope')) {
       const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = (node.textContent ?? '').toLowerCase()
-        for (let at = text.indexOf(q); at !== -1; at = text.indexOf(q, at + q.length)) {
+        for (const [from, to] of matchOffsets(node.textContent ?? '', q)) {
           const range = document.createRange()
-          range.setStart(node, at)
-          range.setEnd(node, at + q.length)
+          range.setStart(node, from)
+          range.setEnd(node, to)
           ranges.push(range)
         }
       }

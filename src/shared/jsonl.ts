@@ -34,6 +34,9 @@ export interface JsonlLine {
   raw: string
 }
 
+const JSON_SPACE_START = /^[ \t\r]+/
+const JSON_SPACE_END = /[ \t\r]+$/
+
 /* The non-blank lines of a JSONL buffer. Splits on \n only and trims, so a
  * CRLF file counts one line per physical line. */
 export function splitLines(text: string): JsonlLine[] {
@@ -44,8 +47,10 @@ export function splitLines(text: string): JsonlLine[] {
     const end = text.indexOf('\n', start)
     const stop = end === -1 ? text.length : end
     const slice = text.slice(start, stop)
-    const lead = slice.length - slice.trimStart().length
-    const raw = slice.trim()
+    // Only JSON's own whitespace is padding; anything else (a no-break
+    // space, say) is part of the line, so parsing can reject it.
+    const raw = slice.replace(JSON_SPACE_START, '').replace(JSON_SPACE_END, '')
+    const lead = JSON_SPACE_START.exec(slice)?.[0].length ?? 0
     if (raw !== '') lines.push({ number, from: start + lead, raw })
     if (end === -1) break
     start = end + 1
@@ -84,6 +89,34 @@ export function linePreview(raw: string, max = 80): string {
 export function lineMatches(line: JsonlLine, query: string): boolean {
   const q = query.trim().toLowerCase()
   return q === '' || line.raw.toLowerCase().includes(q)
+}
+
+/* Where a search hits in a run of displayed text, as [from, to) offsets
+ * into the text itself, case-insensitively. Lowercasing can change a
+ * string's length (İ becomes two code units), so offsets found in the
+ * lowercased copy are only trusted when the lengths agree; otherwise each
+ * position is compared on its own, which keeps every offset inside the
+ * original text. */
+export function matchOffsets(text: string, query: string): Array<[number, number]> {
+  const q = query.trim().toLowerCase()
+  const hits: Array<[number, number]> = []
+  if (q === '') return hits
+  const lower = text.toLowerCase()
+  if (lower.length === text.length) {
+    for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, at + q.length)) {
+      hits.push([at, at + q.length])
+    }
+    return hits
+  }
+  for (let at = 0; at + q.length <= text.length; ) {
+    if (text.slice(at, at + q.length).toLowerCase() === q) {
+      hits.push([at, at + q.length])
+      at += q.length
+    } else {
+      at++
+    }
+  }
+  return hits
 }
 
 /* The JSON a line holds, pretty-printed from the tree: keys in file order,

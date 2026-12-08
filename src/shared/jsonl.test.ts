@@ -10,6 +10,7 @@ import {
   plainValue,
   prettyJson,
   splitLines,
+  matchOffsets,
   type JsonValue
 } from './jsonl'
 
@@ -172,5 +173,29 @@ describe('prettyJson and plainValue', () => {
     expect(plainValue(parsed('"hi"'))).toBe('hi')
     expect(plainValue(parsed('false'))).toBe('false')
     expect(plainValue(parsed('[1]'))).toBe('[\n  1\n]')
+  })
+})
+
+describe('splitLines whitespace', () => {
+  it('trims only JSON whitespace, so a no-break space stays and fails to parse', () => {
+    const [line] = splitLines('\u00a0{"a":1}')
+    expect(line?.raw).toBe('\u00a0{"a":1}')
+    expect(line?.from).toBe(0)
+    expect(parseJson(line?.raw ?? '').ok).toBe(false)
+  })
+  it('still trims spaces, tabs and a CR around a line', () => {
+    expect(splitLines(' \t{"a":1} \r\n')).toEqual([{ number: 1, from: 2, raw: '{"a":1}' }])
+  })
+})
+
+describe('matchOffsets', () => {
+  it('finds case-insensitive hits in the text', () => {
+    expect(matchOffsets('Ab ab AB', 'ab')).toEqual([[0, 2], [3, 5], [6, 8]])
+    expect(matchOffsets('anything', '  ')).toEqual([])
+  })
+  it('keeps offsets inside the text when lowercasing changes its length', () => {
+    // 'İ' lowercases to two code units; the x is still at offset 1.
+    expect(matchOffsets('İx', 'x')).toEqual([[1, 2]])
+    expect(matchOffsets('İxİx', 'x')).toEqual([[1, 2], [3, 4]])
   })
 })

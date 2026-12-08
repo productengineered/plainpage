@@ -36,6 +36,15 @@ interface SessionHooks {
 
 const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdx'] }]
 const JSONL_FILTERS = [{ name: 'JSON Lines', extensions: ['jsonl', 'ndjson'] }]
+/* Dev-only: FOOLSCAP_E2E_SAVE_AS names the file Save As picks, beside the
+ * document, so the end-to-end suite can drive Save As without a native
+ * dialog. Never in a packaged app. */
+function e2eSaveAs(current: string | null): Electron.SaveDialogReturnValue | null {
+  const name = process.env['FOOLSCAP_E2E_SAVE_AS']
+  if (!name || app.isPackaged || !current) return null
+  return { canceled: false, filePath: join(dirname(current), name) }
+}
+
 const MARKDOWN_ONLY = 'Export, print, and rich-text copy are for markdown documents. A JSON Lines file is data.'
 
 /* App-unique tab identity; ids never recycle within a run. */
@@ -251,7 +260,7 @@ export class TabSession {
   private async saveNow(saveAs: boolean): Promise<boolean> {
     let target = this.path
     if (saveAs || !target) {
-      const result = await dialog.showSaveDialog(this.win, {
+      const result = e2eSaveAs(target) ?? await dialog.showSaveDialog(this.win, {
         defaultPath: target ?? join(app.getPath('documents'), 'Untitled.md'),
         // A JSONL file saves as JSON Lines: offering only Markdown would
         // have macOS append .md to data.jsonl.

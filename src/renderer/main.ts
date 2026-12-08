@@ -507,7 +507,11 @@ function withPath(run: (path: string) => void): void {
  * every other piece of feedback lives. */
 async function copyRichText(): Promise<void> {
   if (displayedId === null) return
+  // Main refuses a JSON Lines file and says why; a failure toast here
+  // would bury that with a build error that never happened.
+  const refused = displayedIsJsonl()
   const copied = await window.foolscap.copyRichText(displayedId)
+  if (!copied && refused) return
   showToast(copied ? 'Copied with formatting.' : 'That copy could not be built.')
 }
 
@@ -974,6 +978,12 @@ window.foolscap.onSaved((saved) => {
 
 function rekind(docId: number, doc: OpenDoc): void {
   const shown = docId === displayedId
+  // Leaving the reading pane first hands its place (the selected JSONL
+  // line, the previewed block) to the editor caret, which the new state
+  // then carries back in; captured after, it would restart at the caret
+  // the reading pane never moved.
+  const wasReading = shown && reading()
+  if (wasReading) exitPreview()
   const current = shown ? editor.view.state : doc.state
   const state = editor.makeState(
     current.doc.toString(),
@@ -984,8 +994,6 @@ function rekind(docId: number, doc: OpenDoc): void {
   )
   doc.state = state
   if (!shown) return
-  const wasReading = reading()
-  if (wasReading) exitPreview()
   editor.view.setState(state)
   outline.refresh()
   modes.refresh()

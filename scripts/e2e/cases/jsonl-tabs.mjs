@@ -47,6 +47,16 @@ export async function run() {
     // Markdown-only commands say so instead of rendering data as markdown.
     await app.evaluate(`window.foolscap.exec('export-html')`)
     await toast(app, 'for markdown documents')
+    // Rich-text copy too — refused with the reason, not reported as a
+    // copy that failed to build.
+    await app.evaluate(`[...document.querySelectorAll('.notice')].forEach(t => t.remove())`)
+    await app.cmd('k'); await sleep(150)
+    await app.type('rich text')
+    await sleep(150)
+    await app.key('Enter')
+    await toast(app, 'for markdown documents')
+    await sleep(300)
+    expect(await app.evaluate(`[...document.querySelectorAll('.notice')].some(t => t.textContent.includes('could not be built'))`), 'no build-failure toast').toBe(false)
 
     // In the raw editor, the view toggles run and change no text.
     await app.cmd('e'); await sleep(300)

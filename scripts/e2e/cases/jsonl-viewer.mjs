@@ -2,7 +2,7 @@
  * the selected line as a tree, malformed lines flagged. ⌘E shows the raw
  * text in the plain editor (no markdown rewriting), and a save writes back
  * exactly the bytes edited. A markdown tab beside it keeps its own preview. */
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { expect, launch, sleep } from '../lib.mjs'
 
 export const name = 'JSON Lines files read in the line viewer and edit as raw text'
@@ -87,6 +87,24 @@ export async function run() {
     await sleep(200)
     expect(await app.evaluate(`document.querySelectorAll('.jsonl-row-error').length`), 'no malformed lines left').toBe(0)
     expect(await app.evaluate(`$.jsonl.selectedLine`), 'still on line 4').toBe(4)
+
+    // A reload keeps the search, and the selection still obeys it: when
+    // the selected line stops matching, the detail moves to a line that
+    // does instead of showing one the list hides.
+    await app.cmd('f')
+    await sleep(150)
+    await app.type('lecture')
+    await sleep(200)
+    expect(await app.evaluate(`$.jsonl.selectedLine`), 'searching selects the match').toBe(1)
+    const moved = saved
+      .replace('Summarize the lecture', 'Summarize the talk')
+      .replace('keys stay in file order', 'keys stay in lecture order')
+    await writeFile(app.paths['data.jsonl'], moved)
+    await app.until(`$.view.state.doc.toString().includes('Summarize the talk') && $.jsonl.selectedLine === 5`, { label: 'reloaded onto the line that still matches' })
+    expect(await app.evaluate(`document.querySelector('.jsonl-count').textContent`), 'the search survives the reload').toBe('1 of 4 lines')
+    expect(await app.evaluate(`document.querySelector('.jsonl-detail h2').textContent`), 'the detail shows the match').toBe('Line 5')
+    await app.key('Escape')
+    await sleep(150)
 
     // The markdown tab still previews in the markdown pane.
     await app.evaluate(`window.foolscap.tabActivate(${ids[0]})`)
