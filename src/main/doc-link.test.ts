@@ -32,7 +32,8 @@ const disk = probe(
     '/notes/course/slides.pdf': '/notes/course/run.command',
     '/notes/course/linked.md': '/notes/course/run.command',
     '/notes/course/latest.pdf': '/notes/course/week 3.pdf',
-    '/notes/course/chapter.pdf': '/notes/course/review.md'
+    '/notes/course/chapter.pdf': '/notes/course/review.md',
+    '/notes/course/alias.md': '/notes/course/review.md'
   }
 )
 const at = (href: string, doc: string | null = DOC) => resolveDocLink(href, doc, disk)
@@ -82,6 +83,8 @@ describe('resolveDocLink', () => {
     // A note behind a symlink opens as the note itself, so a save writes
     // the note instead of replacing the link with a copy.
     expect(at('chapter.pdf')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
+    // plainpage:// links too: an alias opens as its target.
+    expect(at('plainpage://open?path=%2Fnotes%2Fcourse%2Falias.md')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
   })
 
   it('says why when it cannot open', () => {

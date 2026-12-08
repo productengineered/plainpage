@@ -32,12 +32,19 @@ export function unescapeDestination(text: string): string {
  * undone, an autolink's URL as written. Pure over the tree for tests. */
 export function destinationAt(tree: Tree, doc: Text, pos: number): string | null {
   for (let node: SyntaxNode | null = tree.resolveInner(pos, 0); node; node = node.parent) {
-    const link = node.name === 'URL' ? node.parent : node
-    if (link?.name !== 'Link' && link?.name !== 'Autolink') continue
-    const url = node.name === 'URL' ? node : link.getChild('URL')
-    if (!url) return null
-    const text = doc.sliceString(url.from, url.to)
-    return link.name === 'Link' ? unescapeDestination(text) : text
+    // A URL node: a link's destination, an <autolink>'s, or a bare GFM
+    // URL straight in the text. Only a markdown link's takes escapes.
+    if (node.name === 'URL') {
+      const text = doc.sliceString(node.from, node.to)
+      return node.parent?.name === 'Link' ? unescapeDestination(text) : text
+    }
+    // Anywhere else on a link: its label or punctuation.
+    if (node.name === 'Link' || node.name === 'Autolink') {
+      const url = node.getChild('URL')
+      if (!url) return null
+      const text = doc.sliceString(url.from, url.to)
+      return node.name === 'Link' ? unescapeDestination(text) : text
+    }
   }
   return null
 }

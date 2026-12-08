@@ -63,4 +63,7 @@ describe('destinationAt', () => {
     expect(at('<https://x.y/a\\_b>', 'https')).toBe('https://x.y/a\\_b')
     expect(at('just text', 'text')).toBe(null)
   })
+  it('a bare URL in the text stays clickable, as written', () => {
+    expect(at('visit https://example.com/a_b now', 'example')).toBe('https://example.com/a_b')
+  })
 })

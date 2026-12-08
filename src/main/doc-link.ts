@@ -53,14 +53,19 @@ export function resolveDocLink(href: string, docPath: string | null, probe: Path
   if (scheme) {
     if (WEB_SCHEMES.has(`${scheme}:`)) return { kind: 'web', url: raw }
     if (scheme === 'plainpage') {
+      // parseOpenLink keeps its own rules (absolute, a text type, a file);
+      // what passes is then judged by its target like any other link.
       const result = parseOpenLink(raw, (p) => probe.kind(p) === 'file')
-      return result.ok ? { kind: 'tab', path: result.path } : { kind: 'error', message: result.error }
-    }
-    if (scheme !== 'file') return { kind: 'ignore' }
-    try {
-      path = fileURLToPath(new URL(raw))
-    } catch {
-      return { kind: 'error', message: `Couldn’t read that file link: ${raw}` }
+      if (!result.ok) return { kind: 'error', message: result.error }
+      path = result.path
+    } else if (scheme !== 'file') {
+      return { kind: 'ignore' }
+    } else {
+      try {
+        path = fileURLToPath(new URL(raw))
+      } catch {
+        return { kind: 'error', message: `Couldn’t read that file link: ${raw}` }
+      }
     }
   } else {
     // A relative link is a URL path: drop ?query and #fragment, decode %20.

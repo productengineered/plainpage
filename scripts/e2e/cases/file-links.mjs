@@ -2,13 +2,13 @@
  * preview opens it in a new tab (main resolves it against the document's
  * folder), a second click brings that tab back instead of a duplicate, and
  * a link to a missing file says so in a toast. */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, launch, sleep } from '../lib.mjs'
 
 export const name = 'a link to another markdown file opens it in a tab'
 
-const doc = '# Status\n\n- [Week 3 review](reviews/week%203.md)\n- [Missing](gone.md)\n'
+const doc = '# Status\n\n- [Week 3 review](reviews/week%203.md)\n- [Missing](gone.md)\n- [Plan](plan.md)\n'
 const linkCenter = (href) => `(() => { const r = document.querySelector('.preview:not([hidden]) a[href="${href}"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`
 
 export async function run() {
@@ -41,6 +41,20 @@ export async function run() {
     await app.click(at.x, at.y)
     await app.until(`[...document.querySelectorAll('.notice')].some((n) => n.textContent.includes('No file at') && n.textContent.includes('gone.md'))`, { label: 'a missing file says so' })
     expect(await app.evaluate(`$.tabs().tabs.length`), 'nothing opened for it').toBe(2)
+
+    // A file opened through a symlink and a link to its target are one
+    // document: the link brings back the open tab, never a second copy.
+    await writeFile(join(app.docs, 'plan-v2.md'), '# Plan\n\nDraft.\n')
+    await symlink(join(app.docs, 'plan-v2.md'), join(app.docs, 'plan.md'))
+    await app.evaluate(`(window.foolscap.openDropped(${JSON.stringify(join(app.docs, 'plan.md'))}), true)`)
+    await app.until(`$.tabs().tabs.length === 3`, { label: 'the alias opens in a tab' })
+    await app.evaluate(`(window.foolscap.tabActivate(${first}), true)`)
+    await app.until(`document.querySelector('.preview:not([hidden]) h1')?.textContent === 'Status'`, { label: 'status board, once more' })
+    at = await app.evaluate(linkCenter('plan.md'))
+    await app.click(at.x, at.y)
+    await app.until(`document.querySelector('.preview:not([hidden]) h1')?.textContent === 'Plan'`, { label: 'the link shows the plan' })
+    await sleep(300)
+    expect(await app.evaluate(`$.tabs().tabs.length`), 'the open tab was reused, not duplicated').toBe(3)
   } finally {
     await app.close()
   }
