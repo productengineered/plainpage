@@ -15,7 +15,7 @@ let nextPort = 9400 + (process.pid % 200)
 
 /* One app instance: its own userData (session, positions, history, lock),
  * its own working folder for documents, its own debugging port. */
-export async function launch({ files = [], edition, keepHelp = false } = {}) {
+export async function launch({ files = [], edition, keepHelp = false, env = {} } = {}) {
   // Inside the repo (gitignored), not the system temp folder: nothing a
   // test run writes leaves the working tree, and close() removes it.
   await mkdirp(E2E_TMP)
@@ -46,7 +46,7 @@ export async function launch({ files = [], edition, keepHelp = false } = {}) {
       // thing background loses: shortcuts that live only in the native menu
       // (⌘S, ⌘W, ⌘P…) never fire, because macOS routes key equivalents to the
       // active app — call window.foolscap.exec('<command>') for those.
-      env: { ...process.env, FOOLSCAP_USER_DATA: userData, FOOLSCAP_E2E: '1', FOOLSCAP_E2E_BACKGROUND: process.env.E2E_FOREGROUND === '1' ? '0' : '1', ...(edition ? { FOOLSCAP_EDITION: edition } : {}) },
+      env: { ...process.env, FOOLSCAP_USER_DATA: userData, FOOLSCAP_E2E: '1', FOOLSCAP_E2E_BACKGROUND: process.env.E2E_FOREGROUND === '1' ? '0' : '1', ...(edition ? { FOOLSCAP_EDITION: edition } : {}), ...env },
       stdio: ['ignore', 'pipe', 'pipe']
     }
   )

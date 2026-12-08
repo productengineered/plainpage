@@ -28,7 +28,7 @@ const api: FoolscapApi = {
   historyRead: (docId, id) => ipcRenderer.invoke(IPC.historyRead, docId, id),
   resolveConflict: (docId, choice: ConflictChoice) =>
     ipcRenderer.send(IPC.conflictResolve, docId, choice),
-  openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),
+  openExternal: (url, docId) => ipcRenderer.send(IPC.openExternal, url, docId),
   exec: (command: AppCommand) => ipcRenderer.send(IPC.exec, command),
   pasteImage: (bytes: Uint8Array, ext: string, name?: string | null): Promise<string | null> =>
     ipcRenderer.invoke(IPC.pasteImage, bytes, ext, name ?? null),

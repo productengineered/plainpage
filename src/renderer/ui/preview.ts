@@ -10,6 +10,7 @@ import {
   tableSourceAt
 } from '../editor/table-model'
 import { renderMarkdown } from '../../shared/markdown'
+import { openDocLink } from './doc-links'
 import { type FindOptions, PreviewFind } from './preview-find'
 import { tokenMs } from './tokens'
 
@@ -168,7 +169,7 @@ function icon(paths: readonly string[]): SVGSVGElement {
  * shows a check for a moment when it lands. It keeps focus on the pane
  * (keyboard scrolling lives there), and a double-click on it copies twice
  * rather than dropping into the editor. */
-function copyButton(label: string, copy: () => Promise<boolean>): HTMLButtonElement {
+export function copyButton(label: string, copy: () => Promise<boolean>): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'code-copy'
@@ -389,7 +390,10 @@ export class Preview {
         this.el.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' })
         return
       }
-      window.foolscap.openExternal(link.href)
+      // The href as written: main resolves a relative file link against the
+      // document's folder, which link.href (resolved against the app's own
+      // page) would lose.
+      openDocLink(href)
     })
 
     if (this.applyEdit) {
@@ -532,6 +536,10 @@ export class Preview {
   }
 
   hide(): void {
+    // A render still in flight belongs to a visit that just ended: bumping
+    // the generation makes it resolve false and touch nothing, so it can't
+    // unhide this pane or take focus from whatever reads now.
+    this.showGen++
     this.find.close()
     this.el.hidden = true
     this.visible = false

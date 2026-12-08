@@ -299,15 +299,18 @@ if (!gotLock) {
     openLink(url)
   })
 
-  /* Claim the scheme. The packaged app also declares it in Info.plist
-   * (electron-builder.yml `protocols`). From source, Windows and Linux need
-   * the executable plus the app dir to relaunch the dev build; macOS ignores
-   * both and registers the running bundle (Electron.app in dev) — whichever
-   * Foolscap launched last owns the scheme. */
-  if (process.defaultApp) {
-    app.setAsDefaultProtocolClient(LINK_SCHEME, process.execPath, [app.getAppPath()])
-  } else {
+  /* Claim the scheme — as the installed app only. The packaged app also
+   * declares it in Info.plist (electron-builder.yml `protocols`). A run
+   * from source (pnpm dev, every e2e launch) used to claim it too, and on
+   * macOS that registers the running bundle — the repo's own Electron.app
+   * — so plainpage:// links opened a bare dev Electron until the installed
+   * app next launched. FOOLSCAP_DEV_SCHEME=1 opts a source run in, for
+   * work on link handling; Windows and Linux then need the executable
+   * plus the app dir to relaunch it. */
+  if (!process.defaultApp) {
     app.setAsDefaultProtocolClient(LINK_SCHEME)
+  } else if (process.env['FOOLSCAP_DEV_SCHEME'] === '1') {
+    app.setAsDefaultProtocolClient(LINK_SCHEME, process.execPath, [app.getAppPath()])
   }
 
   app.on('second-instance', (_e, argv, cwd) => {
