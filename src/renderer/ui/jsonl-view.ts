@@ -411,7 +411,7 @@ export class JsonlView {
     const body = document.createElement('div')
     body.className = 'jsonl-tree jsonl-match-scope'
     if (result.ok) {
-      body.append(this.tree(result.value))
+      body.append(this.root(result.value))
     } else {
       const error = document.createElement('p')
       error.className = 'jsonl-error'
@@ -424,6 +424,18 @@ export class JsonlView {
     this.detail.replaceChildren(header, body)
     this.detail.scrollTop = 0
     this.highlight()
+  }
+
+  /* The line's own value. An empty object or array has no rows to lay
+   * out, so it says what it is, as a nested empty one does in its fold. */
+  private root(value: JsonValue): HTMLElement {
+    const empty =
+      (value.kind === 'object' && value.entries.length === 0) || (value.kind === 'array' && value.items.length === 0)
+    if (!empty) return this.tree(value)
+    const size = document.createElement('p')
+    size.className = 'jsonl-size'
+    size.textContent = value.kind === 'object' ? '{ 0 keys }' : '[ 0 items ]'
+    return size
   }
 
   /* The top level lays its keys (or items) out as rows; nested containers

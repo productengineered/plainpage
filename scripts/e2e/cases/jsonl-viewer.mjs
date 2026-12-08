@@ -136,7 +136,12 @@ export async function run() {
 
     // A markdown render still in flight when its pane is hidden (the
     // reader switched to the JSON Lines tab) must not unhide that pane or
-    // take focus from the viewer when it lands.
+    // take focus from the viewer when it lands. This one check acts through
+    // the bridge, against docs/adr/0001-testing.md, because real input
+    // can't reach the interleaving: a ⌘E render of a 3,000-section file
+    // runs ~350 ms without yielding to the event loop, so no tab switch
+    // lands mid-render. The contract under test is Preview's own: hide()
+    // supersedes a render in flight.
     await app.evaluate(`window.foolscap.tabActivate(${ids[1]})`)
     await app.until(`$.displayed() === ${ids[1]} && $.jsonl.visible`, { label: 'back in the viewer' })
     const late = await app.evaluate(`(async () => {
