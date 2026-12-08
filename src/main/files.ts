@@ -1,5 +1,6 @@
 import { watch, type FSWatcher } from 'chokidar'
 import { randomBytes } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { open, readFile, rename, unlink } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { basename, dirname, join } from 'node:path'
@@ -30,6 +31,23 @@ export function applyEol(text: string, eol: Eol): string {
 /* Atomic save per ULTRAPLAN §6: write a temp file in the same directory,
  * fsync, then rename over the target. A crash mid-write can lose the temp
  * file but can never truncate the manuscript. */
+/* The same file on disk, however each path reached it: equal strings, or
+ * equal once every symlink resolves. A path that can't be resolved (gone,
+ * unreadable) matches only itself. */
+export function sameFile(a: string, b: string, real: (p: string) => string | null = realOrNull): boolean {
+  if (a === b) return true
+  const ra = real(a)
+  return ra !== null && ra === real(b)
+}
+
+function realOrNull(path: string): string | null {
+  try {
+    return realpathSync(path)
+  } catch {
+    return null
+  }
+}
+
 export function tempName(path: string): string {
   return `.${basename(path)}.foolscap-${process.pid}-${randomBytes(4).toString('hex')}.tmp`
 }

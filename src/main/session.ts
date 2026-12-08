@@ -16,7 +16,7 @@ import { renderExportHtml } from './export/html'
 import { printDocument, renderPdf } from './export/pdf'
 import { buildRichText, buildSectionRichText } from './export/rich-text'
 import { closedTabs } from './closed-tabs'
-import { applyEol, assetName, atomicWriteFile, detectEol, readTextFile, watchFile, type Eol } from './files'
+import { applyEol, assetName, atomicWriteFile, detectEol, readTextFile, sameFile, watchFile, type Eol } from './files'
 import { docKey, listSnapshots, pruneSnapshots, readSnapshot, writeSnapshot } from './history-store'
 import { positions } from './positions-store'
 import { acquireAccess, ensureFolderAccess, rememberBookmark } from './scoped'
@@ -783,8 +783,18 @@ export class WindowSession {
     return this.tabs.find((t) => t.docId === docId) ?? null
   }
 
+  /* The tab holding this file, matched by identity on disk: a tab opened
+   * through a symlink and a link that resolves to its target are the same
+   * document, and must not open twice. */
   tabWithPath(path: string): TabSession | null {
-    return this.tabs.find((t) => t.getPath() === path) ?? null
+    const exact = this.tabs.find((t) => t.getPath() === path)
+    if (exact) return exact
+    return (
+      this.tabs.find((t) => {
+        const own = t.getPath()
+        return own !== null && sameFile(own, path)
+      }) ?? null
+    )
   }
 
   /* ---- opening ---- */
