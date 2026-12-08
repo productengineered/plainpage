@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
-import type { Extension } from '@codemirror/state'
-import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
+import type { Extension, Text } from '@codemirror/state'
+import type { SyntaxNode, SyntaxNodeRef, Tree } from '@lezer/common'
 import { openDocLink } from '../../ui/doc-links'
 import type { CollectCtx } from './index'
 
@@ -27,23 +27,23 @@ export function unescapeDestination(text: string): string {
   return text.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 }
 
-function urlAt(view: EditorView, pos: number): string | null {
-  for (
-    let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, 0);
-    node;
-    node = node.parent
-  ) {
-    if (node.name === 'URL') {
-      const text = view.state.doc.sliceString(node.from, node.to)
-      return node.parent?.name === 'Link' ? unescapeDestination(text) : text
-    }
-    if (node.name === 'Link' || node.name === 'Autolink') {
-      const url = node.getChild('URL')
-      return url ? view.state.doc.sliceString(url.from, url.to) : null
-    }
+/* The destination of the link at `pos`, whether the click lands on its
+ * text or its URL, ready for the resolver: a markdown link's escapes
+ * undone, an autolink's URL as written. Pure over the tree for tests. */
+export function destinationAt(tree: Tree, doc: Text, pos: number): string | null {
+  for (let node: SyntaxNode | null = tree.resolveInner(pos, 0); node; node = node.parent) {
+    const link = node.name === 'URL' ? node.parent : node
+    if (link?.name !== 'Link' && link?.name !== 'Autolink') continue
+    const url = node.name === 'URL' ? node : link.getChild('URL')
+    if (!url) return null
+    const text = doc.sliceString(url.from, url.to)
+    return link.name === 'Link' ? unescapeDestination(text) : text
   }
   return null
 }
+
+const urlAt = (view: EditorView, pos: number): string | null =>
+  destinationAt(syntaxTree(view.state), view.state.doc, pos)
 
 /* Cmd-click (Ctrl-click off macOS) anywhere on a link — text or URL — opens
  * it: web links in the browser, file links in a tab or their own app.

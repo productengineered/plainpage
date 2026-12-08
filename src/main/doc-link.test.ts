@@ -31,7 +31,8 @@ const disk = probe(
     '/notes/course/pictures': '/Applications/Evil.app',
     '/notes/course/slides.pdf': '/notes/course/run.command',
     '/notes/course/linked.md': '/notes/course/run.command',
-    '/notes/course/latest.pdf': '/notes/course/week 3.pdf'
+    '/notes/course/latest.pdf': '/notes/course/week 3.pdf',
+    '/notes/course/chapter.pdf': '/notes/course/review.md'
   }
 )
 const at = (href: string, doc: string | null = DOC) => resolveDocLink(href, doc, disk)
@@ -78,6 +79,9 @@ describe('resolveDocLink', () => {
     expect(at('linked.md')).toEqual({ kind: 'reveal', path: '/notes/course/run.command' })
     // A link to a real document still opens it — the target, by name.
     expect(at('latest.pdf')).toEqual({ kind: 'file', path: '/notes/course/week 3.pdf' })
+    // A note behind a symlink opens as the note itself, so a save writes
+    // the note instead of replacing the link with a copy.
+    expect(at('chapter.pdf')).toEqual({ kind: 'tab', path: '/notes/course/review.md' })
   })
 
   it('says why when it cannot open', () => {

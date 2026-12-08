@@ -92,8 +92,9 @@ export function resolveDocLink(href: string, docPath: string | null, probe: Path
   const ext = extname(real).toLowerCase()
   // A folder with an extension may be an app bundle: show it, don't open it.
   if (found === 'dir') return ext === '' ? { kind: 'folder', path: real } : { kind: 'reveal', path: real }
-  // A tab keeps the name the writer linked; its content is only ever text.
-  if (OPENABLE.has(ext)) return { kind: 'tab', path }
+  // The tab holds the target too: saving renames over the path it holds,
+  // and over a symlink that would replace the link, not update the file.
+  if (OPENABLE.has(ext)) return { kind: 'tab', path: real }
   if (DOCUMENTS.has(ext)) return { kind: 'file', path: real }
   return { kind: 'reveal', path: real }
 }
