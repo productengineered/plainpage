@@ -536,6 +536,10 @@ export class Preview {
   }
 
   hide(): void {
+    // A render still in flight belongs to a visit that just ended: bumping
+    // the generation makes it resolve false and touch nothing, so it can't
+    // unhide this pane or take focus from whatever reads now.
+    this.showGen++
     this.find.close()
     this.el.hidden = true
     this.visible = false

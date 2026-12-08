@@ -75,7 +75,11 @@ export async function run() {
     expect(await app.evaluate(`document.querySelectorAll('.cm-content .fs-mark').length`), 'no markdown decorations on *three*').toBe(0)
 
     // Fix line 4 and save: every other byte stays as it was.
-    await app.evaluate(`(() => { const line = view.state.doc.line(4); view.dispatch({ changes: { from: line.from, to: line.to, insert: '{"id":3,"broken":null}' }, userEvent: 'input' }); return true })()`)
+    // Typed, not dispatched: select line 4 with the keyboard and type over it.
+    await app.key('End')
+    await app.key('Home', ['shift'])
+    await app.send('Input.insertText', { text: '{"id":3,"broken":null}' })
+    await sleep(150)
     await app.evaluate(`window.foolscap.exec('file-save')`)
     await app.until(`!$.tabs().tabs.find(t => t.docId === ${ids[1]}).dirty`, { label: 'saved' })
     const saved = await readFile(app.paths['data.jsonl'], 'utf8')
@@ -103,6 +107,19 @@ export async function run() {
     await app.until(`$.view.state.doc.toString().includes('Summarize the talk') && $.jsonl.selectedLine === 5`, { label: 'reloaded onto the line that still matches' })
     expect(await app.evaluate(`document.querySelector('.jsonl-count').textContent`), 'the search survives the reload').toBe('1 of 4 lines')
     expect(await app.evaluate(`document.querySelector('.jsonl-detail h2').textContent`), 'the detail shows the match').toBe('Line 5')
+    expect(await app.evaluate(`document.activeElement?.className`), 'the search field keeps focus through the reload').toBe('jsonl-search')
+    expect(await app.evaluate(`document.querySelector('.jsonl-search').value`), 'and keeps what was typed').toBe('lecture')
+    await app.key('Escape')
+    await sleep(150)
+
+    // The same for the jump field: an append mid-entry leaves it be.
+    await app.cmd('g')
+    await sleep(150)
+    await app.type('2')
+    await writeFile(app.paths['data.jsonl'], moved + '{"id":6}\n')
+    await app.until(`document.querySelector('.jsonl-count').textContent === '5 lines'`, { label: 'reloaded with the appended line' })
+    expect(await app.evaluate(`document.activeElement?.getAttribute('aria-label')`), 'the jump field keeps focus through the reload').toBe('Go to line')
+    expect(await app.evaluate(`document.activeElement?.value`), 'with its number').toBe('2')
     await app.key('Escape')
     await sleep(150)
 
@@ -116,6 +133,20 @@ export async function run() {
     await app.cmd('e')
     await sleep(400)
     expect(await app.evaluate(`document.querySelectorAll('.cm-content .fs-mark').length > 0`), 'markdown marks in notes.md').toBe(true)
+
+    // A markdown render still in flight when its pane is hidden (the
+    // reader switched to the JSON Lines tab) must not unhide that pane or
+    // take focus from the viewer when it lands.
+    await app.evaluate(`window.foolscap.tabActivate(${ids[1]})`)
+    await app.until(`$.displayed() === ${ids[1]} && $.jsonl.visible`, { label: 'back in the viewer' })
+    const late = await app.evaluate(`(async () => {
+      const pending = $.preview.show('# Late\\n\\ntext\\n', null, 0)
+      $.preview.hide()
+      return { shown: await pending, hidden: document.querySelector('.preview').hidden, inViewer: !!document.activeElement?.closest('.jsonl-view') }
+    })()`)
+    expect(late.shown, 'the superseded render reports it did not show').toBe(false)
+    expect(late.hidden, 'the markdown pane stays hidden').toBe(true)
+    expect(late.inViewer, 'focus stays in the viewer').toBe(true)
   } finally {
     await app.close()
   }

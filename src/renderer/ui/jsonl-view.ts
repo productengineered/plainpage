@@ -125,6 +125,11 @@ export class JsonlView {
   /* Same contract as Preview.show: resolves true once the pane shows this
    * text. `nearPos` is a buffer offset; the line holding it is selected. */
   show(text: string, _docDir: string | null, nearPos: number): Promise<boolean> {
+    // A tab switch hides the pane first, so showing a visible pane is a
+    // reload of this file: a reader typing in the search or jump field
+    // keeps typing there.
+    const active = document.activeElement
+    const typing = this.visible && (active === this.search || active === this.jumpInput)
     this.lines = splitLines(text)
     this.parsed.clear()
     this.el.hidden = false
@@ -135,7 +140,7 @@ export class JsonlView {
     // it, and the detail must never show a line the list hides.
     const near = this.lines.length === 0 ? -1 : lineIndexAt(this.lines, nearPos)
     this.select(this.shown.includes(near) ? near : (this.shown[0] ?? -1), 'center')
-    this.focus()
+    if (!typing) this.focus()
     return Promise.resolve(true)
   }
 
